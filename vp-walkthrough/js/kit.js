@@ -109,10 +109,16 @@ const ledFrag = /* glsl */`
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
   void main() {
-    vec2 cell = floor(vPanel / 0.5);            // 500 mm LED modules
-    vec2 f = fract(vPanel / 0.5);
-    float seam = smoothstep(0.0, 0.025, f.x) * smoothstep(0.0, 0.025, f.y) * smoothstep(1.0, 0.975, f.x) * smoothstep(1.0, 0.975, f.y);
-    float h = hash(cell);
+    vec2 pc = vPanel / 0.5;                     // 500 mm LED modules
+    vec2 cell = floor(pc);
+    vec2 f = fract(pc);
+    // anti-aliased seams: widen by the screen-space footprint, fade out when modules get tiny on screen
+    vec2 fw = max(fwidth(pc), vec2(1e-4));
+    vec2 sw = max(vec2(0.025), fw * 1.2);
+    vec2 sm = smoothstep(vec2(0.0), sw, f) * smoothstep(vec2(1.0), 1.0 - sw, f);
+    float tiny = smoothstep(0.08, 0.3, max(fw.x, fw.y));
+    float seam = mix(sm.x * sm.y, 1.0, tiny);
+    float h = hash(cell) * (1.0 - tiny) + 0.5 * tiny;
 
     // what the panel shows when on
     vec2 suv = gl_FragCoord.xy / uRes;

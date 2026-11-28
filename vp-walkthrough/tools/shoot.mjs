@@ -21,7 +21,7 @@ const resolved = await p.evaluate((tt) => {
   window.__film.renderFrame(time); return time;
 }, String(t));
 const ms = Date.now() - t0;
-await p.screenshot({ path: out });
+await p.screenshot({ path: out, timeout: 240000 });
 console.log(JSON.stringify({ out, t: resolved, frameMs: ms, duration: await p.evaluate(() => window.__film.duration) }));
 if (errs.length) console.log(errs.slice(0, 15).join('\n'));
 await b.close();
