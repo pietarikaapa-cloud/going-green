@@ -71,7 +71,15 @@ async function boot() {
   }
   window.addEventListener('resize', resize); resize();
 
+  // house lights dim as the stage you are on comes alive (VP stages are dark, lit by the wall)
+  function houseLights(activeIndex) {
+    const r = bays[activeIndex]?.reveal ?? 0;
+    studio.lights.hemi.intensity = 0.6 - 0.38 * r;
+    studio.lights.key.intensity = 0.7 - 0.5 * r;
+  }
+
   function updateStations(time, dt, mode, activeIndex, localTimes) {
+    houseLights(activeIndex);
     bays.forEach((b, i) => {
       const near = Math.abs(camera.position.x - b.origin.x) < 46;
       if (!near && i !== activeIndex) return;
@@ -113,6 +121,7 @@ async function boot() {
 
   if (RENDER) {
     $('intro').hidden = true;
+    $('letterbox').hidden = false;
     window.__film = {
       duration: timeline.duration,
       captions: timeline.captions,
@@ -182,6 +191,12 @@ async function boot() {
     const o = bays[i].origin;
     walker.glideTo([o.x, 1.65, 5.5], [o.x, 2.4, -10], Math.abs(camera.position.x - o.x) > 14 ? 4 : 2);
   });
+
+  $('btn-collapse').addEventListener('click', (e) => {
+    const c = $('panel').classList.toggle('collapsed');
+    e.currentTarget.textContent = c ? 'Show info' : 'Hide info'; e.currentTarget.setAttribute('aria-expanded', String(!c));
+  });
+  if (window.innerWidth < 640) { $('panel').classList.add('collapsed'); $('btn-collapse').textContent = 'Show info'; $('btn-collapse').setAttribute('aria-expanded', 'false'); }
 
   // reveal toggle
   $('btn-bare').addEventListener('click', () => { if (current) current.revealTarget = 0; syncToggle(); });

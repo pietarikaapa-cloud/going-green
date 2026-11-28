@@ -136,7 +136,7 @@ export function buildStudio(scene, metas) {
     root.add(c);
   }
 
-  return { root, bays };
+  return { root, bays, lights: { hemi, key } };
 }
 
 // Keep the visitor inside walkable space.

@@ -44,13 +44,14 @@
   </header>
 
   <aside id="panel" class="panel" hidden>
-    <p class="eyebrow" id="p-eyebrow"></p>
+    <div class="panel-head"><p class="eyebrow" id="p-eyebrow"></p><button type="button" class="chip" id="btn-collapse" aria-expanded="true">Hide info</button></div>
     <h2 id="p-title"></h2>
     <p class="panel-sub" id="p-sub"></p>
     <div class="reveal-toggle" role="group" aria-label="Set view">
       <button type="button" id="btn-bare">Bare stage</button>
       <button type="button" id="btn-world">Virtual world</button>
     </div>
+    <div class="panel-body" id="panel-body">
     <p id="p-summary"></p>
     <div id="p-controls" class="panel-controls"></div>
     <details open>
@@ -61,6 +62,7 @@
       <summary>Digital tools used</summary>
       <ul id="p-tools" class="tools"></ul>
     </details>
+    </div>
     <p class="panel-score" id="p-score"></p>
   </aside>
 
