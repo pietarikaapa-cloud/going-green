@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Sustainable Set</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="A first-person walkthrough and film of a virtual production studio: five stages showing how LED volumes and AI tools cut the footprint of filmmaking.">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D view of the studio"></canvas>
+<div id="hotspots" class="hotspots" data-mode="quiz"></div>
+
+<!-- film overlays -->
+<div id="titlecard" class="titlecard" hidden></div>
+<div id="captions" class="captions" aria-live="polite"></div>
+<div id="letterbox" class="letterbox" hidden><i></i><i></i></div>
+
+<!-- start screen -->
+<section id="intro" class="intro">
+  <div class="intro-inner">
+    <p class="eyebrow">Virtual production · Sustainability</p>
+    <h1>The Sustainable Set</h1>
+    <p class="lede">Walk through a virtual production studio. Five stages show how LED volumes and AI tools replace flights, snow machines, crowds of extras and flooded sets, and what each one really is.</p>
+    <ol class="intro-stations" id="intro-stations"></ol>
+    <div class="intro-actions">
+      <button type="button" class="btn btn-primary" id="btn-walk" disabled>Walk the set</button>
+      <button type="button" class="btn" id="btn-film" disabled>Watch the film</button>
+    </div>
+    <p class="intro-help" id="loading">Building the studio…</p>
+    <p class="intro-help"><b>Walk:</b> drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move, <kbd>Shift</kbd> to hurry. Or use the stage buttons to glide there.</p>
+  </div>
+</section>
+
+<!-- walkthrough HUD -->
+<div id="hud" class="hud" hidden>
+  <header class="hud-top">
+    <button type="button" class="chip" id="btn-menu" aria-label="Back to start">☰ The Sustainable Set</button>
+    <button type="button" class="chip" id="btn-identify" aria-pressed="true">Identify: on</button>
+  </header>
+
+  <aside id="panel" class="panel" hidden>
+    <p class="eyebrow" id="p-eyebrow"></p>
+    <h2 id="p-title"></h2>
+    <p class="panel-sub" id="p-sub"></p>
+    <div class="reveal-toggle" role="group" aria-label="Set view">
+      <button type="button" id="btn-bare">Bare stage</button>
+      <button type="button" id="btn-world">Virtual world</button>
+    </div>
+    <p id="p-summary"></p>
+    <div id="p-controls" class="panel-controls"></div>
+    <details open>
+      <summary>Why it is greener</summary>
+      <ul id="p-benefits"></ul>
+    </details>
+    <details>
+      <summary>Digital tools used</summary>
+      <ul id="p-tools" class="tools"></ul>
+    </details>
+    <p class="panel-score" id="p-score"></p>
+  </aside>
+
+  <nav class="stations" id="stations" aria-label="Stages"></nav>
+
+  <div class="pad" id="pad" aria-hidden="true">
+    <button type="button" data-f="1">▲</button>
+    <button type="button" data-r="-1">◀</button>
+    <button type="button" data-f="-1">▼</button>
+    <button type="button" data-r="1">▶</button>
+  </div>
+</div>
+
+<!-- film controls -->
+<div id="filmbar" class="filmbar" hidden>
+  <button type="button" class="chip" id="btn-film-pause">Pause</button>
+  <input type="range" id="film-scrub" min="0" max="100" step="0.1" value="0" aria-label="Film position">
+  <span class="mono" id="film-time">0:00</span>
+  <button type="button" class="chip" id="btn-film-exit">Exit film</button>
+</div>
+
+<!-- end -->
+<section id="end" class="intro" hidden>
+  <div class="intro-inner">
+    <p class="eyebrow">Stage 2 · Coming next</p>
+    <h1>Now count the cost</h1>
+    <p class="lede">Virtual production removes flights, set builds and generators. It adds LED walls, render computers, cloud storage and AI models. Next you will estimate the emissions of the digital tools used in this studio.</p>
+    <div id="end-score" class="end-score"></div>
+    <div class="intro-actions">
+      <button type="button" class="btn" id="btn-back">Back to the studio</button>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
