@@ -63,6 +63,6 @@ if (arg('encode', '1') === '1' && first === 0 && last >= Math.round(duration * f
   const n = readdirSync(frameDir).filter((x) => x.endsWith('.jpg')).length;
   console.log(`encoding ${n} frames → ${out}`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', join(frameDir, 'f%05d.jpg'),
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', String(arg('crf', '21')), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: 'inherit' });
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', String(arg('crf', '26')), '-tune', 'grain', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: 'inherit' });
   console.log('done:', out);
 }
