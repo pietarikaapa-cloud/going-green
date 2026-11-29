@@ -1,0 +1,119 @@
+1
+00:00:01,000 --> 00:00:06,000
+This is a virtual production studio. Five stages, five ways of making a film with less travel, waste and power.
+
+2
+00:00:06,600 --> 00:00:12,200
+Each stage starts bare. Watch what is real, what is on the LED wall, and what was generated with AI.
+
+3
+00:00:21,200 --> 00:00:26,600
+Stage one starts bare: black LED modules, a concrete floor and an empty performance area.
+
+4
+00:00:27,400 --> 00:00:33,400
+Now it is northern Lapland in kaamos, the polar night, when the sun stays below the horizon for weeks.
+
+5
+00:00:33,800 --> 00:00:39,800
+Nobody flew to the Arctic. Flights are often one of the largest parts of a production’s footprint.
+
+6
+00:00:40,200 --> 00:00:46,000
+The snow and spruces in front are real props. The snowfield behind them is rendered on the wall.
+
+7
+00:00:46,400 --> 00:00:51,800
+No generators in the cold, no waiting for light. But the wall and its computers draw power too.
+
+8
+00:01:00,000 --> 00:01:05,200
+A snowy residential street at dusk, built on a bare stage: an LED wall and a few metres of real pavement.
+
+9
+00:01:05,400 --> 00:01:10,600
+The terrace, parked cars and street lamps are a real-time 3D scene, redrawn for the camera's position.
+
+10
+00:01:10,800 --> 00:01:16,000
+Snow falls deep in the virtual street and keeps coming past the lens, so the wall reads as a window.
+
+11
+00:01:16,200 --> 00:01:21,400
+Only the kerb, lamp post, bin and garden wall are real. No tonnes of paper or foam snow to spread and sweep up.
+
+12
+00:01:21,600 --> 00:01:26,800
+No road closure, permits or night-shoot generators, and the same street can be reshot in rain or sunshine.
+
+13
+00:01:27,000 --> 00:01:31,400
+The trade-off: drawing this much snow in real time needs powerful GPUs, and they use electricity.
+
+14
+00:01:39,200 --> 00:01:44,800
+This city street was never built. The backdrop and its crowd were generated with AI tools.
+
+15
+00:01:45,200 --> 00:01:50,800
+The monitor shows the text prompt. Changing a word and regenerating takes minutes, not weeks.
+
+16
+00:01:51,200 --> 00:01:56,800
+Hundreds of walkers, and no extras to transport, costume and feed for days on set.
+
+17
+00:01:57,200 --> 00:02:02,800
+Only the kerb, the rubble, a fire and two stand-ins are real. The street carries on behind them.
+
+18
+00:02:03,200 --> 00:02:09,400
+AI generation runs on data-centre power, and digital crowds raise job and consent questions for extras.
+
+19
+00:02:18,200 --> 00:02:23,800
+A town flooding in a storm. Traditionally this means a water tank or a real street under water.
+
+20
+00:02:24,200 --> 00:02:29,600
+Here the high street, the bridge and the storm sky are a real-time scene on the LED wall.
+
+21
+00:02:30,000 --> 00:02:35,600
+The water around the bus stop and post box is digital too, matched to the wall. The props stay dry.
+
+22
+00:02:36,000 --> 00:02:41,800
+No tens of thousands of litres to heat, treat and pump out, no set to dry out, and far less risk for the crew.
+
+23
+00:02:42,400 --> 00:02:48,400
+The cost moves elsewhere: realistic water simulation takes many hours of GPU and render-farm time.
+
+24
+00:02:57,000 --> 00:03:02,600
+A café window set. Through the glass, a golden-hour seafront appears on the LED wall.
+
+25
+00:03:03,000 --> 00:03:09,000
+First, a conventional rig: tungsten fresnels and an HMI, run from a diesel generator. Hot and bright.
+
+26
+00:03:09,400 --> 00:03:15,400
+Now soft LED panels. For similar light they use roughly a quarter of the power and add little heat.
+
+27
+00:03:15,800 --> 00:03:21,400
+The sunset on the wall lights the set too. On battery power, lighting emissions fall by over 90%.
+
+28
+00:03:21,800 --> 00:03:27,600
+But the LED wall itself draws tens of kilowatts. Next, you will calculate that footprint.
+
+29
+00:03:32,000 --> 00:03:39,000
+No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.
+
+30
+00:03:39,800 --> 00:03:46,800
+But the LED walls, render computers and AI models all use power too. That is the next question.
