@@ -555,7 +555,7 @@ export function create(ctx) {
   const gen = new THREE.Group(); gen.position.set(...GEN); gen.rotation.y = -Math.PI / 2; group.add(gen);
   {
     const louvre = texLouvre(kit);
-    const canopy = new THREE.MeshStandardMaterial({ color: 0x4b5a48, roughness: 0.55, roughnessMap: noise, metalness: 0.35 });
+    const canopy = new THREE.MeshStandardMaterial({ color: 0x6f8169, roughness: 0.55, roughnessMap: noise, metalness: 0.35 });
     const side = new THREE.MeshStandardMaterial({ map: louvre, color: 0xa8b3a4, roughness: 0.6, metalness: 0.3 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.45, 1.15), [canopy, canopy, canopy, canopy, side, canopy]);
     body.position.y = 0.85; body.castShadow = true; gen.add(body);
@@ -583,16 +583,16 @@ export function create(ctx) {
     vertexShader: `attribute float seed; attribute vec3 rnd; uniform float uTime; uniform float uRun; uniform float uScale; varying float vA; varying float vP;
       void main(){ float life = 3.4; float p = fract(seed + uTime / life); vP = p;
         vec3 o = position;
-        o.x += (rnd.x - 0.5) * 0.12 + p * p * 1.4 - p * 0.3 + sin(uTime * 1.1 + rnd.y * 30.0) * 0.18 * p;
+        o.x += (rnd.x - 0.5) * (0.12 + p * 0.9) + p * p * 1.4 - p * 0.3 + sin(uTime * 1.1 + rnd.y * 30.0) * 0.25 * p;
         o.y += p * 3.4 + (rnd.y - 0.5) * 0.1;
-        o.z += (rnd.z - 0.5) * 0.12 - p * p * 0.8 + cos(uTime * 0.9 + rnd.x * 25.0) * 0.15 * p;
+        o.z += (rnd.z - 0.5) * (0.12 + p * 0.9) - p * p * 0.8 + cos(uTime * 0.9 + rnd.x * 25.0) * 0.15 * p;
         vec4 mv = modelViewMatrix * vec4(o, 1.0);
         gl_PointSize = (0.12 + p * 1.1) * uScale / -mv.z;
-        vA = smoothstep(0.0, 0.06, p) * pow(1.0 - p, 1.5) * uRun * 0.32;
+        vA = smoothstep(0.0, 0.06, p) * pow(1.0 - p, 2.0) * uRun * 0.2;
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying float vA; varying float vP;
       void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); float a = smoothstep(0.5, 0.05, r) * vA;
-        vec3 c = mix(vec3(0.16, 0.15, 0.14), vec3(0.42, 0.40, 0.38), vP);
+        vec3 c = mix(vec3(0.05, 0.048, 0.045), vec3(0.16, 0.15, 0.145), vP);
         gl_FragColor = vec4(c, a); }`,
   });
   const plume = new THREE.Points(plumeGeo, plumeMat); plume.frustumCulled = false; group.add(plume);

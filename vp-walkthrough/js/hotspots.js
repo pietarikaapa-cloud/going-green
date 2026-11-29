@@ -88,7 +88,10 @@ export function createHotspots(layer, camera, { onProgress } = {}) {
         v.copy(it.world).project(camera);
         const dist = camera.position.distanceTo(it.world);
         const onScreen = v.z < 1 && v.x > -1.05 && v.x < 1.05 && v.y > -1.05 && v.y < 1.05 && dist < 30;
-        it.el.hidden = !(show && onScreen);
+        // film labels stay inside the picture: clear of the letterbox bars and the caption band
+        const sy = (1 - v.y) / 2;
+        const inFrame = mode !== 'label' || (sy > 0.1 && sy < 0.78 && v.x > -0.92 && v.x < 0.8);
+        it.el.hidden = !(show && onScreen && inFrame);
         if (!it.el.hidden) it.el.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * h).toFixed(1)}px)`;
       }
       if (open && open.el.hidden) closeCard();
