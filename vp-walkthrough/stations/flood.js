@@ -38,7 +38,7 @@ export const meta = {
       { t: 0, pos: [0, 1.7, 8.5], look: [0, 2.2, -8] },
       { t: 9, pos: [-1.4, 1.75, 5.2], look: [0.5, 2.6, -9] },
       { t: 18, pos: [2.6, 1.55, 0.6], look: [5.6, 1.2, -8.5] },
-      { t: 32, pos: [-3.4, 1.85, -1.4], look: [1.8, 1.7, -10] },
+      { t: 32, pos: [-2.9, 2.0, -1.3], look: [2.2, 1.6, -10] },
     ],
     reveal: [{ t: 0, v: 0 }, { t: 1.5, v: 0 }, { t: 9, v: 0.4 }, { t: 11, v: 0.4 }, { t: 25, v: 1 }],
     captions: [
@@ -223,7 +223,7 @@ const waterFrag = /* glsl */`
     g += vec2(vnoise(q + vec2(e, 0.0)) - n0, vnoise(q + vec2(0.0, e)) - n0) / e * 0.05 * st;
     // raindrop rings
     float rl = (1.0 - smoothstep(7.0, 22.0, dist)) * uStorm;
-    if (rl > 0.0) g += (ripple(p, t, 0.62, 0.0) + ripple(p + 0.31, t * 1.17, 0.47, 9.0) + ripple(p - 0.17, t * 0.91, 0.83, 4.0)) * 0.11 * rl;
+    if (rl > 0.0) g += (ripple(p, t, 0.34, 0.0) + ripple(p + 0.31, t * 1.17, 0.27, 9.0) + ripple(p - 0.17, t * 0.91, 0.46, 4.0)) * 0.075 * rl;
     vec3 N = normalize(vec3(-g.x, 1.0, -g.y));
     float cosT = max(dot(N, V), 0.0);
     float F = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
@@ -238,7 +238,7 @@ const waterFrag = /* glsl */`
     for (int i = 0; i < NLAMP; i++) {
       vec3 ld = uLamps[i] - P; float dl = length(ld); ld /= dl;
       float sp = max(dot(R, ld), 0.0);
-      lampC += vec3(1.0, 0.62, 0.3) * (pow(sp, 900.0) * 9.0 + pow(sp, 90.0) * 0.12) * (12.0 / (6.0 + dl));
+      lampC += vec3(1.0, 0.62, 0.3) * (pow(sp, 900.0) * 9.0 + pow(sp, 120.0) * 0.035) * (12.0 / (6.0 + dl));
     }
     refl += lampC;
     // murky silt-laden body, lit by the overcast sky (and lightning)
@@ -252,7 +252,7 @@ const waterFrag = /* glsl */`
     float foam = (1.0 - smoothstep(0.0, 0.12 + 0.22 * fn, cd)) * smoothstep(0.25, 0.7, fn + 0.15);
     foam += smoothstep(0.8, 0.98, vnoise(p * 1.7 + t * vec2(0.12, 0.05)) * 0.7 + fn * 0.3) * 0.12 * st;
     foam = clamp(foam, 0.0, 1.0);
-    vec3 col = mix(body, refl, F);
+    vec3 col = mix(body, refl * 0.82, F);
     vec3 H = normalize(V + normalize(vec3(uFlashDir.x, 0.5, uFlashDir.z)));
     col += uFlash * pow(max(dot(N, H), 0.0), 120.0) * 4.0 * vec3(0.85, 0.9, 1.0);
     col += pow(max(dot(N, normalize(V + vec3(0.0, 0.8, -0.6))), 0.0), 60.0) * 0.12 * uSkyHor;
@@ -297,7 +297,7 @@ const skyFrag = /* glsl */`
     // lightning: lights the cloud mass around the strike, and the whole sky a bit
     vec3 fd = normalize(vec3(uFlashDir.x, 0.25, uFlashDir.z));
     float near = pow(max(dot(d, fd), 0.0), 6.0);
-    col += uFlash * (vec3(0.5, 0.55, 0.72) * near * (0.6 + 1.4 * (1.0 - dens)) + vec3(0.12, 0.13, 0.17));
+    col += uFlash * (vec3(0.6, 0.66, 0.85) * near * (0.8 + 2.2 * (1.0 - dens)) + vec3(0.2, 0.22, 0.28));
     if (d.y < 0.0) col = mix(col, uHor * 0.9, smoothstep(0.0, -0.08, d.y));
     gl_FragColor = vec4(col, 1.0);
   }`;
@@ -812,7 +812,7 @@ export function create(ctx) {
       c.fillStyle = '#1b5e3a'; c.font = '800 58px Arial, sans-serif'; c.textAlign = 'center'; c.fillText('BUS', w / 2, 96); c.fillText('STOP', w / 2, 160);
       c.fillStyle = '#222'; c.font = '700 30px Arial, sans-serif'; c.fillText('12  X4  27', w / 2, 220);
     });
-    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.5, 0.5), [paint(0xeeeeee), paint(0xeeeeee), paint(0xeeeeee), paint(0xeeeeee), new THREE.MeshStandardMaterial({ map: flagT, roughness: 0.4 }), new THREE.MeshStandardMaterial({ map: flagT, roughness: 0.4 })]);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.03), [paint(0xeeeeee), paint(0xeeeeee), paint(0xeeeeee), paint(0xeeeeee), new THREE.MeshStandardMaterial({ map: flagT, roughness: 0.4 }), new THREE.MeshStandardMaterial({ map: flagT, roughness: 0.4 })]);
     flag.rotation.y = Math.PI / 2; flag.position.set(-L / 2 - 0.6, 2.6, 0.4); shelter.add(flag);
   }
   shelter.position.set(5.3, 0, -4.9); shelter.rotation.y = 0.55 - Math.PI / 2; group.add(shelter);
@@ -850,8 +850,8 @@ export function create(ctx) {
     const slot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.035, 0.05), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.9 })); slot.position.set(0, 1.15, 0.26); post.add(slot);
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.01), paint(0xdedad0, 0.5, 0)); plate.position.set(0, 0.92, 0.27); post.add(plate);
   }
-  post.position.set(-3.0, 0, -4.6); post.rotation.y = 0.5; group.add(post);
-  boxes.push([-3.0, -4.6, 0.28, 0.28, 0]);
+  post.position.set(-3.7, 0, -5.5); post.rotation.y = 0.5; group.add(post);
+  boxes.push([-3.7, -5.5, 0.28, 0.28, 0]);
 
   // --- shopfront flat with bracing, sandbags at the door
   const flat = new THREE.Group();

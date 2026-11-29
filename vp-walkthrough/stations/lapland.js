@@ -746,7 +746,7 @@ export function create(ctx) {
       hemi.intensity = THREE.MathUtils.lerp(0.8, 0.45, night) + aur * 0.1;
       glowL.color.set(night > 0.5 ? 0xbfd0ff : 0xff9c80);
       glowL.intensity = THREE.MathUtils.lerp(0.35, 0.0, night);
-      aurL.intensity = 0.4 * aur;
+      aurL.intensity = 0.22 * aur * (1 - 0.4 * night);
       W.fog.color.copy(fogDay).lerp(fogNight, night);
       W.background.copy(fogDay).lerp(fogNight, night);
       const flick = 0.9 + 0.06 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 13.1 + 1.3);

@@ -53,18 +53,18 @@ export const meta = {
       text: 'Classic film lamps: a 2 kW tungsten fresnel turns most of its power into heat. Bright, hot and power-hungry.' },
     { id: 'ledpanel', label: 'LED soft panel', kind: 'tech', pos: [3.1, 3.0, 0.9],
       text: 'About a quarter of the power of a tungsten lamp for similar light, little heat, and colour and brightness set from a dial.' },
-    { id: 'generator', label: 'Diesel generator', kind: 'tech', pos: [11.0, 2.0, 5.0],
+    { id: 'generator', label: 'Diesel generator', kind: 'tech', pos: [10.6, 2.0, 3.2],
       text: 'Burns about 0.3 litres of diesel per kWh, roughly 0.8 kg CO2 per kWh, plus noise and fumes. Often the largest on-set source.' },
-    { id: 'battery', label: 'Battery power cart', kind: 'tech', pos: [-10.9, 1.6, 5.0],
+    { id: 'battery', label: 'Battery power cart', kind: 'tech', pos: [-9.3, 1.6, 2.3],
       text: 'Stores grid electricity (about 0.2 kg CO2e per kWh in the UK) and runs the LED rig silently, with no exhaust.' },
   ],
   film: {
     duration: 32,
     shots: [
       { t: 0, pos: [0, 1.7, 8.5], look: [0, 2.2, -8] },
-      { t: 9, pos: [-0.6, 1.75, 4.4], look: [-3.3, 1.9, -1.6] },
-      { t: 17, pos: [-2.6, 1.75, 3.6], look: [-5.6, 1.85, -0.4] },
-      { t: 25, pos: [1.9, 1.5, 0.3], look: [0.0, 1.25, -4.5] },
+      { t: 7.5, pos: [1.6, 1.75, 6.2], look: [8.5, 2.1, -0.5] },
+      { t: 16, pos: [-2.9, 1.75, 3.9], look: [-6.3, 1.9, 0.0] },
+      { t: 24.5, pos: [1.9, 1.5, 0.3], look: [0.0, 1.25, -4.5] },
       { t: 32, pos: [0.9, 1.3, -1.0], look: [-0.3, 1.3, -5.0] },
     ],
     reveal: [{ t: 0, v: 0 }, { t: 1.5, v: 0 }, { t: 7, v: 1 }],
@@ -335,7 +335,7 @@ export function create(ctx) {
   // ===== materials =====
   const noise = kit.noiseTexture(256, 505, { contrast: 0.9 });
   const M = {
-    paving: new THREE.MeshStandardMaterial({ map: paving, color: 0xd8d0c4, roughness: 0.82, roughnessMap: noise, metalness: 0 }),
+    paving: new THREE.MeshStandardMaterial({ map: paving, color: 0xbfb2a2, roughness: 0.82, roughnessMap: noise, metalness: 0 }),
     boards: new THREE.MeshStandardMaterial({ map: texFloorboards(kit), roughness: 0.55, roughnessMap: noise, metalness: 0 }),
     paint: new THREE.MeshStandardMaterial({ map: texPlaster(kit, '#5f817b', 33), roughness: 0.85, metalness: 0 }),
     panelling: new THREE.MeshStandardMaterial({ map: texPanelling(kit), roughness: 0.6, roughnessMap: noise, metalness: 0 }),
@@ -551,7 +551,7 @@ export function create(ctx) {
   const COL_CONV = new THREE.Color(0xffa95c), COL_LED = new THREE.Color(0xffdcb8);
 
   // ===== power: generator, battery cart, mains, distro, cables =====
-  const GEN = [11.1, 0, 5.0];
+  const GEN = [10.6, 0, 3.2];
   const gen = new THREE.Group(); gen.position.set(...GEN); gen.rotation.y = -Math.PI / 2; group.add(gen);
   {
     const louvre = texLouvre(kit);
@@ -566,7 +566,7 @@ export function create(ctx) {
     const drip = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.06, 1.4), new THREE.MeshStandardMaterial({ color: 0x202224, roughness: 0.3, metalness: 0.5 })); drip.position.y = 0.01; gen.add(drip);
     const sgn = kit.label('DIESEL GENERATOR', { size: 0.16 }); sgn.position.set(0, 1.75, 0.6); gen.add(sgn);
   }
-  const exhaust = new THREE.Vector3(GEN[0] - 0.25, 2.08, GEN[2] + 0.9); // stack top in bay-local (gen rotated -90°)
+  const exhaust = new THREE.Vector3(-0.9, 2.08, -0.25).applyAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2).add(new THREE.Vector3(...GEN)); // stack top, bay-local
   // exhaust plume (analytic particles)
   const NP = low ? 120 : 260;
   const plumeGeo = new THREE.BufferGeometry();
@@ -598,8 +598,8 @@ export function create(ctx) {
   const plume = new THREE.Points(plumeGeo, plumeMat); plume.frustumCulled = false; group.add(plume);
 
   // battery cart
-  const BAT = [-10.9, 0, 5.0];
-  const bat = new THREE.Group(); bat.position.set(...BAT); bat.rotation.y = Math.PI / 2; group.add(bat);
+  const BAT = [-9.3, 0, 2.3];
+  const bat = new THREE.Group(); bat.position.set(...BAT); bat.rotation.y = 1.0; group.add(bat);
   const batLedMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x58e070, emissiveIntensity: 0 });
   {
     const front = new THREE.MeshStandardMaterial({ map: texBattery(kit), roughness: 0.5, metalness: 0.2 });
@@ -624,7 +624,7 @@ export function create(ctx) {
     const sgn = kit.label('GRID 125 A', { size: 0.12 }); sgn.position.set(-12.6, 1.75, 2.4); group.add(sgn);
   }
   // distro box
-  const DIS = [1.5, 0, 2.3];
+  const DIS = [2.7, 0, 1.7];
   mg.add('dark', new THREE.BoxGeometry(0.6, 0.4, 0.45).translate(DIS[0], 0.2, DIS[2]));
   // cables (merged tubes on the floor)
   {
@@ -633,9 +633,9 @@ export function create(ctx) {
       const curve = new THREE.CatmullRomCurve3(v, false, 'centripetal');
       mg.add('rubber', new THREE.TubeGeometry(curve, Math.max(12, Math.round(curve.getLength() * 3)), 0.018, 5, false));
     };
-    cable([[10.2, 4.6], [7.5, 3.5], [4.0, 2.6], [DIS[0] + 0.3, DIS[2]]]);
-    cable([[-10.2, 4.7], [-7.0, 3.9], [-3.0, 3.0], [0.0, 2.7], [DIS[0] - 0.3, DIS[2]]]);
-    cable([[-12.8, 2.4], [-12.0, 3.2], [-11.4, 4.4]]);
+    cable([[9.9, 3.0], [7.5, 2.6], [4.5, 2.0], [DIS[0] + 0.3, DIS[2]]]);
+    cable([[-8.7, 2.7], [-6.0, 3.0], [-3.0, 3.0], [0.5, 2.5], [DIS[0] - 0.3, DIS[2]]]);
+    cable([[-12.8, 2.4], [-11.4, 2.9], [-9.9, 2.6]]);
     const to = (x, z, bend) => {
       const a = [DIS[0], DIS[2] - 0.2], mx = (a[0] + x) / 2, mz = (a[1] + z) / 2, dx = x - a[0], dz = z - a[1], L = Math.hypot(dx, dz);
       cable([a, [mx - dz / L * bend, mz + dx / L * bend], [x, z]]);
@@ -661,8 +661,13 @@ export function create(ctx) {
   }
 
   // build merged meshes
-  const merged = mg.build(M, group);
-  void merged;
+  mg.build(M, group);
+  // r160 ignores scene.environmentIntensity, so damp the room reflections on this station's own materials
+  const shared = new Set(Object.values(kit.mat));
+  group.traverse((o) => {
+    if (!o.material || o === vol.group) return;
+    for (const m of [].concat(o.material)) if (!shared.has(m) && 'envMapIntensity' in m) m.envMapIntensity = 0.2;
+  });
 
   // ===== interactive controls (walk mode only) =====
   const ui = { rig: 'conv', source: 'diesel', hours: 10 };
@@ -700,7 +705,6 @@ export function create(ctx) {
   };
   const lerpVals = (a, b, t) => { const o = {}; for (const k of Object.keys(a)) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
 
-  window.__ledDbg = { key, lampLight, vol, M, group, fixtures, shade, bulb, plume };
   return {
     update(state) {
       const { time, mode } = state;
@@ -736,11 +740,11 @@ export function create(ctx) {
       // key light
       key.position.lerpVectors(KEY_CONV, KEY_LED, rigMix);
       key.color.copy(COL_CONV).lerp(COL_LED, rigMix);
-      key.intensity = kit.lerp(11, 4.5, rigMix);
+      key.intensity = kit.lerp(24, 6, rigMix);
       key.angle = kit.lerp(0.42, 0.85, rigMix);
       key.penumbra = kit.lerp(0.45, 1.0, rigMix);
       // the wall as a light source: tuned up for the LED rig
-      vol.setSpill(0xffad6e, kit.lerp(3, 7.5, rigMix));
+      vol.setSpill(0xffad6e, kit.lerp(3, 10, rigMix));
       vol.update(state);
       world.userData.tick(time);
       // power units
@@ -793,7 +797,7 @@ function buildWorld(ctx, world, paving) {
   const R = ctx.rng(9191);
   world.background = new THREE.Color(0x9c5a38);
   world.fog = new THREE.Fog(0xa86a48, 80, 1300);
-  world.add(new THREE.HemisphereLight(0xffc6a0, 0x40303a, 1.1));
+  world.add(new THREE.HemisphereLight(0xffc6a0, 0x40303a, 1.7));
   const sun = new THREE.DirectionalLight(0xffa860, 3.2);
   sun.position.copy(SUN_DIR).multiplyScalar(200); world.add(sun);
 

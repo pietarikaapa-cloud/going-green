@@ -42,7 +42,6 @@ export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
   scene.fog = new THREE.Fog(0x07080a, 40, 140);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
-  scene.environmentIntensity = 0.18; // used by r163+, harmless here
 
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 4000);
   camera.position.set(-60, 1.65, 13);

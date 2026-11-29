@@ -59,6 +59,12 @@ async function boot() {
     return Object.assign(bay, { group, inst, ctx, reveal: 0, revealTarget: 0, enteredAt: 0, visited: false });
   });
   scene.updateMatrixWorld(true);
+  // r160 ignores scene.environmentIntensity: tone the studio reflections down per material instead.
+  // Materials a station tuned itself (envMapIntensity != 1) are left alone.
+  scene.traverse((o) => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of ms) if ((m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && m.envMapIntensity === 1 && !m.envMap) m.envMapIntensity = 0.25;
+  });
 
   const timeline = buildTimeline(metas);
   const hotspots = createHotspots($('hotspots'), camera, { onProgress: () => updatePanelScore() });
