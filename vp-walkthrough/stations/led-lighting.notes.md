@@ -1,4 +1,0 @@
-# led-lighting: core notes
-
-1. **Environment map is far too strong (affects every station).** `engine.js` sets `scene.environmentIntensity = 0.18`, but the vendored three.js is r160, which ignores that property, so `RoomEnvironment` reflects at full strength. Light-coloured materials read as washed-out white regardless of the lights. Fix in core: either set `material.envMapIntensity` globally (for example, traverse the scene after the stations are created and set `envMapIntensity = 0.2` on every MeshStandard/Physical material that has not set its own), or multiply the PMREM output down. As a workaround, this station sets `envMapIntensity = 0.2` on its own (non-kit) materials, so it still renders correctly if the core fix lands (it just becomes redundant).
-2. The fresnel lamps and panels created by `kit.makeFresnel` / `kit.makeLightPanel` share `kit.mat.darkMetal`, so they still use the full-strength environment. That's acceptable for dark metal.
