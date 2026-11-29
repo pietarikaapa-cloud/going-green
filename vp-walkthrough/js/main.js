@@ -156,13 +156,23 @@ async function boot() {
   let time = 0;
 
   function show(id, on) { $(id).hidden = !on; }
+  // where the visitor was when they left the walk (menu, film, end), so they come back to the same spot
+  let savedPose = null;
+  function leaveWalk() {
+    if (mode === 'walk') savedPose = { pos: camera.position.clone(), look: camera.getWorldDirection(new THREE.Vector3()).add(camera.position) };
+    walker.stop(); hotspots.closeCard();
+  }
   function startWalk() {
+    const p = savedPose || { pos: new THREE.Vector3(...START.pos), look: new THREE.Vector3(...START.look) };
+    if (p.pos.x > 74 && p.pos.z > 9) { p.pos.x = 72; p.look.set(40, 1.9, p.pos.z); } // not straight back into the exit
+    camera.position.copy(p.pos).setY(1.65); walker.lookAt(p.look); walker.stop();
     mode = 'walk'; show('intro', false); show('end', false); show('hud', true); show('filmbar', false); show('letterbox', false);
     capEl.innerHTML = ''; lastCap = ''; titleEl.hidden = true; lastTitle = '';
     hotspots.setMode('quiz'); hotspots.setBay(null); current = null;
     $('hotspots').hidden = !identify;
   }
   function startFilm() {
+    leaveWalk();
     mode = 'film'; filmT = 0; filmPaused = false;
     show('intro', false); show('end', false); show('hud', false); show('filmbar', true); show('letterbox', true);
     $('film-scrub').max = timeline.duration.toFixed(1);
@@ -170,6 +180,7 @@ async function boot() {
     $('hotspots').hidden = false;
   }
   function showEnd() {
+    leaveWalk();
     mode = 'end'; show('hud', false); show('filmbar', false); show('letterbox', false); show('end', true);
     capEl.innerHTML = ''; titleEl.hidden = true; lastCap = ''; lastTitle = '';
     $('end-score').innerHTML = metas.map((m) => {
@@ -181,21 +192,23 @@ async function boot() {
   $('btn-walk').addEventListener('click', startWalk);
   $('btn-film').addEventListener('click', startFilm);
   $('btn-back').addEventListener('click', startWalk);
-  $('btn-menu').addEventListener('click', () => { mode = 'menu'; show('hud', false); show('intro', true); });
+  $('btn-menu').addEventListener('click', () => { leaveWalk(); mode = 'menu'; show('hud', false); show('intro', true); $('btn-walk').focus(); });
   $('btn-identify').addEventListener('click', (e) => {
     identify = !identify; e.currentTarget.setAttribute('aria-pressed', identify); e.currentTarget.textContent = `Identify: ${identify ? 'on' : 'off'}`;
     $('hotspots').hidden = !identify; hotspots.closeCard();
   });
-  $('btn-film-exit').addEventListener('click', () => { startWalk(); camera.position.set(...START.pos); walker.lookAt(new THREE.Vector3(...START.look)); });
+  $('btn-film-exit').addEventListener('click', startWalk);
   $('btn-film-pause').addEventListener('click', (e) => { filmPaused = !filmPaused; e.currentTarget.textContent = filmPaused ? 'Play' : 'Pause'; });
   $('film-scrub').addEventListener('input', (e) => { filmT = +e.target.value; });
 
   $('stations').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.i === 'end') { walker.glideTo([78, 1.65, 12.5], [82, 2, 12.5], 4); return; }
+    // glide time grows with distance (corridor route), 2 s for a short hop up to 8 s across the hall
+    const secs = (x) => Math.min(8, 2 + Math.abs(camera.position.x - x) / 25);
+    if (b.dataset.i === 'end') { walker.glideTo([78, 1.65, 12.5], [82, 2, 12.5], secs(78)); return; }
     const i = +b.dataset.i;
     const o = bays[i].origin;
-    walker.glideTo([o.x, 1.65, 5.5], [o.x, 2.4, -10], Math.abs(camera.position.x - o.x) > 14 ? 4 : 2);
+    walker.glideTo([o.x, 1.65, 5.5], [o.x, 2.4, -10], secs(o.x));
   });
 
   $('btn-collapse').addEventListener('click', (e) => {

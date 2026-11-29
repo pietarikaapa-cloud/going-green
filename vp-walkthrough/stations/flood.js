@@ -35,8 +35,8 @@ export const meta = {
   film: {
     duration: 32,
     shots: [
-      { t: 0, pos: [0, 1.7, 8.5], look: [0, 2.2, -8] },
-      { t: 9, pos: [-1.4, 1.75, 5.2], look: [0.5, 2.6, -9] },
+      { t: 0, pos: [0.7, 2.3, 9.1], look: [0, 2.0, -8] },     // high enough to crane over the flood barrier at z 7.3
+      { t: 9, pos: [-1.4, 1.95, 5.2], look: [0.5, 2.6, -9] },
       { t: 18, pos: [2.6, 1.55, 0.6], look: [5.6, 1.2, -8.5] },
       { t: 32, pos: [-2.9, 2.0, -1.3], look: [2.2, 1.6, -10] },
     ],

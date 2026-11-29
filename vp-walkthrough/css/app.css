@@ -81,6 +81,7 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 .reveal-toggle { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
 .reveal-toggle button { background: transparent; border: 0; padding: 8px; cursor: pointer; font-weight: 600; color: var(--dim); }
 .reveal-toggle button[aria-pressed="true"] { background: var(--text); color: var(--stage); }
+.reveal-toggle button:focus-visible, .stations button:focus-visible { outline-offset: -3px; } /* parents clip overflow */
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .panel-head .chip { padding: 4px 8px; font-size: 11px; }
 .panel-body { display: grid; gap: 10px; }
@@ -153,7 +154,7 @@ body.render .filmbar, body.render .hud { display: none !important; }
 body.render .titlecard { animation: none; }
 
 @media (max-width: 640px) {
-  .panel { top: auto; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); max-height: 42vh; }
+  .panel { max-height: 42vh; } /* stays at the top: at the bottom it sat under the touch pad */
   .intro { background: rgba(8,9,11,.88); align-items: flex-start; }
 }
 @media (prefers-reduced-motion: reduce) { .titlecard { animation: none; } .filmbar { transition: none; } }

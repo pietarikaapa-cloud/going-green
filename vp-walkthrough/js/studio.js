@@ -76,19 +76,51 @@ export function buildStudio(scene, metas) {
   const key = new THREE.DirectionalLight(0xfff1de, 0.7);
   key.position.set(-30, 30, 40); root.add(key);
 
-  // lobby
-  const lobbySign = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), new THREE.MeshBasicMaterial({
-    map: canvasTexture(1024, 256, (c, w, h) => {
-      c.fillStyle = '#0d0f11'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#f3c63f'; c.font = '700 40px "IBM Plex Mono", monospace'; c.fillText('STUDIO 5 · VIRTUAL PRODUCTION', 40, 70);
-      c.fillStyle = '#f1f1ec'; c.font = '800 92px "Schibsted Grotesk", Arial, sans-serif'; c.fillText('The Sustainable Set', 36, 180);
-    }), toneMapped: false,
-  }));
-  lobbySign.position.set(-85.5, 5.5, -4.1);
+  // lobby: a small LED video wall showing a frame from stage one, with the studio name underneath
+  const lobbyTex = canvasTexture(1536, 640, (c, w, h) => {
+    const sky = c.createLinearGradient(0, 0, 0, h * 0.78);
+    sky.addColorStop(0, '#08142e'); sky.addColorStop(0.55, '#1d3767'); sky.addColorStop(1, '#5d6f9e');
+    c.fillStyle = sky; c.fillRect(0, 0, w, h);
+    const r = rng(9);
+    for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(230,236,255,${0.25 + r() * 0.6})`; c.fillRect(r() * w, r() * h * 0.5, 1.6, 1.6); }
+    // aurora: soft vertical rays along a wavy band
+    c.globalCompositeOperation = 'lighter';
+    for (let x = 0; x < w; x += 3) {
+      const yb = h * (0.36 + 0.07 * Math.sin(x * 0.004 + 1.2) + 0.03 * Math.sin(x * 0.013));
+      const k = Math.max(0, Math.sin(x * 0.0021 + 0.4)) * (0.55 + 0.45 * Math.sin(x * 0.031) ** 2);
+      const g = c.createLinearGradient(0, yb - h * 0.3, 0, yb);
+      g.addColorStop(0, 'rgba(120,60,200,0)'); g.addColorStop(0.6, `rgba(60,220,140,${0.16 * k})`); g.addColorStop(1, `rgba(120,255,170,${0.42 * k})`);
+      c.fillStyle = g; c.fillRect(x, yb - h * 0.3, 3, h * 0.3);
+    }
+    c.globalCompositeOperation = 'source-over';
+    // fells and a snowfield
+    c.fillStyle = '#2b3a63';
+    c.beginPath(); c.moveTo(0, h * 0.62);
+    for (let x = 0; x <= w; x += 16) c.lineTo(x, h * (0.6 - 0.07 * Math.sin(x * 0.003 + 0.5) - 0.03 * Math.sin(x * 0.011)));
+    c.lineTo(w, h); c.lineTo(0, h); c.fill();
+    const snow = c.createLinearGradient(0, h * 0.62, 0, h);
+    snow.addColorStop(0, '#8496c4'); snow.addColorStop(1, '#c9d3ee');
+    c.fillStyle = snow; c.fillRect(0, h * 0.66, w, h);
+    for (let i = 0; i < 46; i++) { // spruces
+      const x = r() * w, s = 30 + r() * 70, y = h * (0.66 + r() * 0.08);
+      c.fillStyle = '#1a2740'; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x - s * 0.22, y); c.lineTo(x + s * 0.22, y); c.fill();
+      c.fillStyle = 'rgba(220,228,250,.8)'; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x - s * 0.08, y - s * 0.6); c.lineTo(x + s * 0.1, y - s * 0.62); c.fill();
+    }
+    // name band
+    c.fillStyle = 'rgba(8,10,12,.78)'; c.fillRect(0, h * 0.78, w, h * 0.22);
+    c.fillStyle = '#f3c63f'; c.fillRect(0, h * 0.78, 12, h * 0.22);
+    c.fillStyle = '#f3c63f'; c.font = '700 34px "IBM Plex Mono", monospace'; c.fillText('STUDIO 5 · VIRTUAL PRODUCTION', 44, h * 0.85);
+    c.fillStyle = '#f1f1ec'; c.font = '800 66px "Schibsted Grotesk", Arial, sans-serif'; c.fillText('The Sustainable Set', 40, h * 0.955);
+  });
+  const lobbySign = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 5.5), new THREE.MeshBasicMaterial({ map: lobbyTex, toneMapped: false, color: 0xd8d8d8 }));
+  lobbySign.position.set(-85.5, 4.6, -4.04);
   root.add(lobbySign);
+  const lobbyFrame = new THREE.Mesh(new THREE.BoxGeometry(13.6, 5.9, 0.2), mat.darkMetal);
+  lobbyFrame.position.set(-85.5, 4.6, -4.2); root.add(lobbyFrame);
   const lobbyWall = new THREE.Mesh(new THREE.BoxGeometry(18, HALL.height, 0.3), wallMat);
   lobbyWall.position.set(-85, HALL.height / 2, -4.3); root.add(lobbyWall);
 
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xcfe0ff, emissiveIntensity: 0.9 });
   const bays = metas.map((meta, i) => {
     const origin = new THREE.Vector3(bayX(i), 0, 0);
     const shell = new THREE.Group(); shell.position.copy(origin); root.add(shell);
@@ -104,6 +136,11 @@ export function buildStudio(scene, metas) {
     beam.position.set(0, 10.6, 9); shell.add(beam);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: signTexture(meta), toneMapped: false }));
     sign.position.set(0, 10.4, 9.3); shell.add(sign);
+    // practical LED strips on the drape edges at the bay opening: rhythm and scale along the dark corridor
+    for (const s of [-1, 1]) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 8.6, 0.07), edgeMat);
+      strip.position.set(s * 13.76, 4.6, 8.85); shell.add(strip);
+    }
     // floor mark where the visitor stands
     const mark = new THREE.Group();
     const a = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.06), mat.tape); a.rotation.x = -Math.PI / 2; mark.add(a);
@@ -144,6 +181,7 @@ export function constrain(p, bays) {
   p.x = Math.min(HALL.maxX - 1, Math.max(HALL.minX + 1, p.x));
   p.z = Math.min(HALL.maxZ - 1, Math.max(HALL.minZ + 1, p.z));
   if (p.x < -77) { p.z = Math.max(p.z, -3.2); return p; }
+  if (p.x < -73 && p.z < HALL.corridorZ) { p.z = HALL.corridorZ; return p; } // wall between lobby and stage 1
   if (p.z < HALL.corridorZ) {
     let best = bays[0], bd = Infinity;
     for (const b of bays) { const d = Math.abs(p.x - b.origin.x); if (d < bd) { bd = d; best = b; } }

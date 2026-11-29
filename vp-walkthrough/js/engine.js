@@ -5,15 +5,17 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { portals } from './kit.js';
+import { filmFx } from './film.js';
 
 // subtle film look: vignette + grain + gentle chromatic fringe
 const FilmShader = {
-  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.035 }, uVignette: { value: 0.32 } },
+  uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uGrain: { value: 0.035 }, uVignette: { value: 0.27 }, uFade: { value: 0 } },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime; uniform float uGrain; uniform float uVignette; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime; uniform float uGrain; uniform float uVignette; uniform float uFade; varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.0) * 43758.5453); }
     void main(){
       vec2 d = vUv - 0.5;
@@ -24,9 +26,13 @@ const FilmShader = {
       c.b = texture2D(tDiffuse, vUv + d * 0.0025).b;
       c *= 1.0 - uVignette * r2 * 1.6;
       c += (h(vUv * 1000.0) - 0.5) * uGrain;
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(c * (1.0 - uFade), 1.0);
     }`,
 };
+
+// render-mode tuning knobs (URL): msaa=<samples> rt=<portal scale> bloom=<scale of half-res bloom>
+const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const qnum = (k, d) => (Q.has(k) && !Number.isNaN(+Q.get(k)) ? +Q.get(k) : d);
 
 export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
@@ -46,23 +52,30 @@ export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 4000);
   camera.position.set(-60, 1.65, 13);
 
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 0 }));
+  const msaa = qnum('msaa', quality === 'high' ? 4 : 0);
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaa }));
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.6, 0.86);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
+  // optional FXAA (aa=fxaa) instead of MSAA: much cheaper in software WebGL
+  const fxaa = Q.get('aa') === 'fxaa' ? new ShaderPass(FXAAShader) : null;
+  if (fxaa) composer.addPass(fxaa);
   const film = new ShaderPass(FilmShader);
   composer.addPass(film);
 
   const size = new THREE.Vector2();
   const tmp = new THREE.Vector3();
-  const portalScale = quality === 'high' ? 0.75 : 0.5;
+  const portalScale = qnum('rt', quality === 'high' ? 0.75 : 0.5);
+  const portalMsaa = qnum('rtmsaa', msaa);
+  const bloomScale = qnum('bloom', 1);
 
   function resize(w, h) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     composer.setSize(w, h);
-    bloom.resolution.set(w / 2, h / 2);
+    if (fxaa) fxaa.uniforms.resolution.value.set(1 / w, 1 / h);
+    if (bloomScale !== 1) bloom.setSize(Math.round(w * bloomScale), Math.round(h * bloomScale)); // bloom mips work at any size
   }
 
   function renderPortals() {
@@ -80,7 +93,7 @@ export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
     list.sort((a, b) => a[0] - b[0]);
     list.slice(0, 2).forEach(([, p]) => {
       const w = Math.max(2, Math.floor(size.x * portalScale)), h = Math.max(2, Math.floor(size.y * portalScale));
-      if (!p.rt) p.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: quality === 'high' ? 4 : 0 });
+      if (!p.rt) p.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: portalMsaa });
       if (p.rt.width !== w || p.rt.height !== h) p.rt.setSize(w, h);
       renderer.setRenderTarget(p.rt);
       renderer.clear();
@@ -93,11 +106,44 @@ export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
     list.slice(2).forEach(([, p]) => { p.material.uniforms.uHasWorld.value = 0; });
   }
 
+  // Lights in a bay only reach a few metres beyond it, but every light in the scene is evaluated for every lit pixel.
+  // Switch off (via layers, so stations can still use .visible) the point/spot lights of bays the camera is far from,
+  // with the same reach as the portals. Shader variants exist only per light *count*, so this compiles a handful of
+  // programs once and then just picks between them. Shadow maps update only while a shadow light is in reach.
+  const LIGHT_REACH = 46;
+  let bayLights = null;
+  const lp = new THREE.Vector3();
+  function collectLights() {
+    bayLights = [];
+    scene.updateMatrixWorld();
+    scene.traverse((o) => {
+      if (!(o.isPointLight || o.isSpotLight) || !(o.distance > 0)) return;
+      o.getWorldPosition(lp);
+      // bays sit every 30 m along x; anchor each light to its bay's centre
+      const bx = Math.round(lp.x / 30) * 30;
+      bayLights.push({ light: o, anchor: new THREE.Vector3(bx, 0, 0) });
+    });
+  }
+  function cullLights() {
+    if (!bayLights) collectLights();
+    let shadowNear = false;
+    for (const b of bayLights) {
+      const on = b.anchor.distanceTo(camera.position) < LIGHT_REACH;
+      if (on) b.light.layers.set(0); else b.light.layers.set(31);
+      if (on && b.light.castShadow) shadowNear = true;
+    }
+    renderer.shadowMap.autoUpdate = shadowNear;
+  }
+
   function render(time) {
+    cullLights();
     film.uniforms.uTime.value = time % 100;
+    film.uniforms.uFade.value = filmFx.fade; filmFx.fade = 0; // set by the film timeline for this frame only
     renderPortals();
     composer.render();
   }
 
-  return { renderer, scene, camera, composer, resize, render, bloom, film };
+  const api = { renderer, scene, camera, composer, resize, render, bloom, film, portals };
+  if (typeof window !== 'undefined') window.__engine = api; // QA / profiling handle (read only)
+  return api;
 }

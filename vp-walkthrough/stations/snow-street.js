@@ -284,7 +284,7 @@ export function create(ctx) {
     uLampI: { value: 34 }, uOrigin: { value: ctx.origin.clone() },
   };
   const snowWorld = { value: 1 }, snowPhys = { value: 0 };
-  const gainWorld = { value: 1 }, gainPhys = { value: 0.35 };
+  const gainWorld = { value: 1 }, gainPhys = { value: 0.22 }; // physical snow is lit by real lights + wall spill: matched to the virtual road at the wall base
 
   function mk(params, { space = 'world', road = false, pave = false, scale = [1, 1], side = 0 } = {}) {
     const m = new THREE.MeshStandardMaterial(params);

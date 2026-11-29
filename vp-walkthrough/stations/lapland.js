@@ -280,8 +280,9 @@ export function create(ctx) {
       ${GLSL_NOISE}
       void main(){
         float u = vUv.x, v = vUv.y, t = uTime;
-        float rays = lpN(vec2(u * 420.0 + t * 0.9 + vSeed * 10.0, t * 0.07 + v * 0.6)) * 0.4 + lpN(vec2(u * 90.0 - t * 0.35, vSeed + v * 0.3)) * 0.6;
-        rays = mix(0.45, pow(rays, 1.8), 0.75);
+        // soft rays: low-frequency curtain structure with a faint fine layer (high frequencies alias into hard streaks)
+        float rays = lpN(vec2(u * 170.0 + t * 0.6 + vSeed * 10.0, t * 0.07 + v * 0.9)) * 0.22 + lpN(vec2(u * 52.0 - t * 0.3, vSeed + v * 0.45)) * 0.78;
+        rays = mix(0.5, pow(rays, 1.4), 0.68);
         float env = smoothstep(0.0, 0.12, u) * smoothstep(1.0, 0.85, u);
         env *= 0.08 + 1.3 * smoothstep(0.3, 0.8, lpN(vec2(u * 7.0 + t * 0.025, vSeed * 3.0))) + 0.5 * smoothstep(0.5, 0.9, lpN(vec2(u * 19.0 - t * 0.04, vSeed)));
         float base = smoothstep(0.0, 0.05, v);
@@ -289,7 +290,7 @@ export function create(ctx) {
         vec3 green = vec3(0.16, 1.0, 0.42), violet = vec3(0.55, 0.22, 0.95);
         vec3 col = mix(green, violet, smoothstep(0.4, 0.95, v));
         col += vec3(0.6, 0.15, 0.55) * (1.0 - smoothstep(0.0, 0.045, v)) * 0.6;
-        float k = vert * env * (0.3 + 1.4 * rays) * uStr;
+        float k = vert * env * (0.42 + 1.15 * rays) * uStr;
         gl_FragColor = vec4(col * k * 0.8, 1.0);
       }`,
   });
@@ -625,22 +626,41 @@ export function create(ctx) {
     group.add(m);
   }
 
-  // kicksled (potkukelkka): steel runners, red birch seat and handle
+  // kicksled (potkukelkka): a small seat at the front, two long flat steel runners reaching far behind it,
+  // and tall uprights leaning back to a handlebar the rider holds while kicking (local -z = front)
   {
     const steel = [], wood = [];
-    for (const sx of [-0.22, 0.22]) {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(sx, 0.012, 1.25), new THREE.Vector3(sx, 0.012, 0.2), new THREE.Vector3(sx, 0.015, -0.55),
-        new THREE.Vector3(sx * 1.05, 0.08, -0.82), new THREE.Vector3(sx * 1.1, 0.22, -0.88), new THREE.Vector3(sx * 1.1, 0.32, -0.78),
-      ]);
-      steel.push(new THREE.TubeGeometry(curve, 40, 0.015, 6, false));
-      const leg = new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6); leg.translate(sx, 0.26, -0.6); steel.push(leg);
-      const leg2 = new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6); leg2.translate(sx, 0.26, -0.22); steel.push(leg2);
-      const post = new THREE.BoxGeometry(0.045, 1.0, 0.035); post.rotateX(-0.22); post.translate(sx * 0.95, 0.52, -0.08); wood.push(post);
+    const RW = 0.21; // half track width
+    const tube = (pts, r, n = 40) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, 6, false);
+    for (const sx of [-RW, RW]) {
+      // runner: flat on the snow for ~2.3 m, a curl at the front and a slight lift at the tail
+      const pts = [
+        new THREE.Vector3(sx, 0.09, 1.62), new THREE.Vector3(sx, 0.026, 1.45), new THREE.Vector3(sx, 0.022, 0.6),
+        new THREE.Vector3(sx, 0.022, -0.45), new THREE.Vector3(sx, 0.055, -0.74), new THREE.Vector3(sx, 0.236, -0.86),
+        new THREE.Vector3(sx, 0.436, -0.82),
+      ];
+      const rg = tube(pts, 0.011, 60); rg.scale(1.6, 0.55, 1); rg.translate(sx * -0.6, 0, 0); steel.push(rg); // flatten into a strip (y pre-scaled by 1/0.55)
+      // front struts from the runner up to the seat
+      steel.push(tube([new THREE.Vector3(sx, 0.02, -0.56), new THREE.Vector3(sx * 0.92, 0.27, -0.55), new THREE.Vector3(sx * 0.86, 0.47, -0.53)], 0.011, 8));
+      // rubber foot pad on each runner behind the uprights
+      const pad = new THREE.BoxGeometry(0.075, 0.012, 0.3); pad.translate(sx, 0.026, 0.45); wood.push(pad);
     }
-    const seat = new THREE.BoxGeometry(0.48, 0.035, 0.42); seat.translate(0, 0.52, -0.42); wood.push(seat);
-    const back = new THREE.BoxGeometry(0.46, 0.12, 0.025); back.rotateX(-0.22); back.translate(0, 0.72, -0.2); wood.push(back);
-    const bar = new THREE.CylinderGeometry(0.022, 0.022, 0.56, 10); bar.rotateZ(Math.PI / 2); bar.translate(0, 1.0, 0.03); wood.push(bar);
+    // uprights: from the runner just behind the seat, leaning back to the handlebar
+    const base = (sx) => new THREE.Vector3(sx, 0.02, -0.26), top = (sx) => new THREE.Vector3(sx * 1.02, 1.04, 0.2);
+    for (const sx of [-RW, RW]) {
+      const b0 = base(sx), t0 = top(sx), d = t0.clone().sub(b0), len = d.length();
+      const post = new THREE.BoxGeometry(0.038, len, 0.03);
+      post.rotateX(Math.atan2(d.z, d.y)); post.translate((b0.x + t0.x) / 2, (b0.y + t0.y) / 2, (b0.z + t0.z) / 2);
+      wood.push(post);
+    }
+    // handlebar: a bent bar across the tops with grips angled outwards
+    steel.push(tube([new THREE.Vector3(-0.33, 1.08, 0.27), new THREE.Vector3(-0.22, 1.05, 0.21), new THREE.Vector3(0, 1.045, 0.2),
+      new THREE.Vector3(0.22, 1.05, 0.21), new THREE.Vector3(0.33, 1.08, 0.27)], 0.014, 24));
+    for (const sx of [-1, 1]) { const g = new THREE.CylinderGeometry(0.019, 0.019, 0.11, 10); g.rotateZ(Math.PI / 2); g.rotateY(sx * -0.5); g.translate(sx * 0.34, 1.085, 0.28); wood.push(g); }
+    // seat: small slatted birch seat on the struts, a low rail behind it between the uprights
+    const seat = new THREE.BoxGeometry(0.4, 0.03, 0.34); seat.translate(0, 0.49, -0.42); wood.push(seat);
+    const rail = new THREE.BoxGeometry(0.44, 0.04, 0.022); rail.rotateX(Math.atan2(0.46, 1.02)); rail.translate(0, 0.66, -0.06); wood.push(rail);
+    const brace = new THREE.CylinderGeometry(0.009, 0.009, 0.44, 6); brace.rotateZ(Math.PI / 2); brace.translate(0, 0.24, -0.4); steel.push(brace);
     const steelG = mergeGeometries(steel.map((g) => g.toNonIndexed()));
     const woodG = mergeGeometries(wood.map((g) => g.toNonIndexed())); woodG.computeVertexNormals();
     const woodT = woodTexture(kit, '#6a2418', 21);
@@ -648,7 +668,7 @@ export function create(ctx) {
     sled.add(new THREE.Mesh(steelG, addDissolve(new THREE.MeshStandardMaterial({ color: 0x9aa0a8, roughness: 0.35, metalness: 0.85 }), dU)));
     sled.add(new THREE.Mesh(woodG, addDissolve(new THREE.MeshStandardMaterial({ map: woodT, roughness: 0.55, metalness: 0 }), dU)));
     const sx = 2.3, sz = -5.6;
-    sled.position.set(sx, snowH(sx, sz) - 0.02, sz); sled.rotation.y = -0.55;
+    sled.position.set(sx, snowH(sx, sz) - 0.02, sz); sled.rotation.y = -0.95;
     sled.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     group.add(sled);
   }

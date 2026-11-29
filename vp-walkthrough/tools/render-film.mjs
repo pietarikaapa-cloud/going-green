@@ -1,5 +1,6 @@
 // Render the film to MP4 in software WebGL.
 // Usage: node tools/render-film.mjs [--fps 24] [--w 1280] [--h 720] [--workers 2] [--from 0] [--to <duration>] [--out film/the-sustainable-set.mp4]
+//        [--q "&msaa=0&aa=fxaa"]  extra URL parameters for the page (engine render knobs: msaa, aa, rt, rtmsaa, bloom)
 // Needs a static server on PORT (default 8790) serving this folder, and ffmpeg on PATH.
 import { createRequire } from 'module';
 import { mkdirSync, existsSync, readdirSync, writeFileSync } from 'fs';
@@ -12,9 +13,12 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const fps = +arg('fps', 24), W = +arg('w', 1280), H = +arg('h', 720), workers = +arg('workers', 2);
 const port = process.env.PORT || 8790;
 const out = arg('out', 'film/the-sustainable-set.mp4');
+// measured on a 4-core box (see QA notes): same look, about half the software-render time of the interactive defaults
+const RENDER_DEFAULTS = '';
 const frameDir = arg('frames', 'film/frames');
 mkdirSync(frameDir, { recursive: true }); mkdirSync(dirname(out), { recursive: true });
-const url = `http://localhost:${port}/index.html?mode=render&w=${W}&h=${H}`;
+const extra = arg('q', RENDER_DEFAULTS);
+const url = `http://localhost:${port}/index.html?mode=render&w=${W}&h=${H}${extra}`;
 const launch = () => pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
 async function openPage(b) {
@@ -32,7 +36,7 @@ const captions = await pp.evaluate(() => window.__film.captions);
 await probe.close();
 const from = +arg('from', 0), to = Math.min(+arg('to', duration), duration);
 const first = Math.round(from * fps), last = Math.round(to * fps);
-console.log(`film ${duration.toFixed(1)} s → frames ${first}..${last - 1} at ${fps} fps, ${W}x${H}, ${workers} workers`);
+console.log(`film ${duration.toFixed(1)} s → frames ${first}..${last - 1} at ${fps} fps, ${W}x${H}, ${workers} workers ${extra}`);
 
 // subtitles file alongside the video
 const ts = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${x.toFixed(3).padStart(6, '0').replace('.', ',')}`; };

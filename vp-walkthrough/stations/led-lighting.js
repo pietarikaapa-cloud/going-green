@@ -330,6 +330,7 @@ export function create(ctx) {
   const paving = texPaving(kit);
   buildWorld(ctx, world, paving);
   vol.spill.position.set(1.2, 2.6, -8.6); // the sunset on the wall lights the set from behind the window
+  vol.spill.distance = 32; vol.spill.decay = 1.25; // softer falloff so the stage corners are not black (intensity below scaled to match near the café)
   vol.spill.distance = 20;
 
   // ===== materials =====
@@ -676,7 +677,8 @@ export function create(ctx) {
     if (host) {
       const row = (title, opts, keyName) => {
         const wrap = document.createElement('div');
-        const lab = document.createElement('label'); lab.textContent = title; wrap.appendChild(lab);
+        const lab = document.createElement('label'); lab.textContent = title; lab.id = `led-${keyName}-label`; wrap.appendChild(lab);
+        wrap.setAttribute('role', 'group'); wrap.setAttribute('aria-labelledby', lab.id);
         const btns = document.createElement('div'); btns.style.display = 'grid'; btns.style.gridTemplateColumns = `repeat(${opts.length}, 1fr)`; btns.style.gap = '6px';
         const list = opts.map(([val, text]) => {
           const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
@@ -744,7 +746,7 @@ export function create(ctx) {
       key.angle = kit.lerp(0.42, 0.85, rigMix);
       key.penumbra = kit.lerp(0.45, 1.0, rigMix);
       // the wall as a light source: tuned up for the LED rig
-      vol.setSpill(0xffad6e, kit.lerp(3, 10, rigMix));
+      vol.setSpill(0xffad6e, kit.lerp(3, 10, rigMix) * 0.7);
       vol.update(state);
       world.userData.tick(time);
       // power units
