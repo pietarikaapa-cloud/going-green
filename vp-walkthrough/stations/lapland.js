@@ -715,9 +715,9 @@ export function create(ctx) {
     const m = o.material;
     if (m && m.isMeshStandardMaterial && skyEnv && !m.userData.lpEnv) { m.envMap = skyEnv; m.envMapIntensity = m === ice.material ? 1.6 : k; m.userData.lpEnv = 1; }
   });
-  envFor(W, 1.0);
+  envFor(W, 0.98); // not 1: the core lowers materials left at the default
   const skipSet = new Set(); cam.traverse((o) => skipSet.add(o)); vol.group.traverse((o) => skipSet.add(o));
-  envFor(group, 1.0, skipSet);
+  envFor(group, 0.98, skipSet);
 
   const cBlue = new THREE.Color(0x86a6dc), cGreen = new THREE.Color(0x7fe0b8), cMoon = new THREE.Color(0x9fb2d8), spillC = new THREE.Color();
   const hemiSkyDay = new THREE.Color(0x7d93cc), hemiSkyNight = new THREE.Color(0x3a4a78);

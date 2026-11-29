@@ -970,7 +970,7 @@ export function create(ctx) {
     if (host) {
       const mk = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
       const lvl = mk('<label>Water level: <span data-v>follows the stage</span><input type="range" min="0" max="130" step="1" value="0"></label>');
-      const auto = mk('<button type="button" aria-pressed="true">Water follows the Bare stage / Virtual world toggle</button>');
+      const auto = mk('<button type="button" aria-pressed="true">Reset: water follows the stage</button>');
       const storm = mk('<label>Storm intensity (rain and lightning): <span data-v>80%</span><input type="range" min="0" max="100" step="1" value="80"></label>');
       const lv = lvl.querySelector('[data-v]'), li = lvl.querySelector('input'), sv = storm.querySelector('[data-v]'), si = storm.querySelector('input');
       li.addEventListener('input', () => { ui.level = +li.value / 100; lv.textContent = `${(+li.value / 100).toFixed(2)} m`; auto.setAttribute('aria-pressed', 'false'); });

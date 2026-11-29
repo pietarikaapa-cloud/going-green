@@ -423,7 +423,7 @@ export function create(ctx) {
 
   // ---------- buildings: one merged geometry ----------
   const fac = facadeTextures(kit, 9090);
-  const bMat = new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 1.5, vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.25 });
+  const bMat = new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 1.1, vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.25 });
   const bGeos = [], pGeos = [], fGeos = [];
   const roofUV = [2 / 1024, 1 - 3 / 1024];
   function box(cx, cy, cz, w, h, d, uOff, tint, plain = false, far = cz < -150) {
