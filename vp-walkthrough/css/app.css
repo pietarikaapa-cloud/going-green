@@ -121,6 +121,8 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 .hotspots[data-mode="label"] .hs-label { display: block; }
 .hotspots[data-mode="label"] .hs { pointer-events: none; }
 .hotspots[data-mode="label"] .hs-dot { width: 12px; height: 12px; font-size: 0; border-width: 2px; margin: 7px; }
+.hs.flip { flex-direction: row-reverse; }
+.hs.flip .hs-label { border-left: 0; border-right: 2px solid var(--tape); }
 .hs.is-open .hs-dot { background: var(--tape); color: #15130a; }
 .hs-card {
   position: fixed; left: 50%; top: calc(60px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 12; pointer-events: auto;

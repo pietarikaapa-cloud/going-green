@@ -30,12 +30,14 @@ const FilmShader = {
     }`,
 };
 
-// render-mode tuning knobs (URL): msaa=<samples> rt=<portal scale> bloom=<scale of half-res bloom>
+// render tuning knobs (URL): msaa=<samples> aa=fxaa|none rt=<portal scale> rtmsaa=<portal samples> bloom=<bloom size scale>
 const Q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const qnum = (k, d) => (Q.has(k) && !Number.isNaN(+Q.get(k)) ? +Q.get(k) : d);
 
 export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+  const RENDER = Q.get('mode') === 'render';
+  // the canvas only receives full-screen post passes, so it needs no MSAA of its own in render mode
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !RENDER, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   renderer.setPixelRatio(pixelRatio ?? Math.min(window.devicePixelRatio || 1, quality === 'high' ? 1.5 : 1));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -52,14 +54,15 @@ export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 4000);
   camera.position.set(-60, 1.65, 13);
 
-  const msaa = qnum('msaa', quality === 'high' ? 4 : 0);
+  // The film (mode=render) runs in software WebGL: FXAA instead of 4x MSAA halves the frame time at nearly the same look.
+  const msaa = qnum('msaa', RENDER ? 0 : quality === 'high' ? 4 : 0);
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: msaa }));
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.6, 0.86);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  // optional FXAA (aa=fxaa) instead of MSAA: much cheaper in software WebGL
-  const fxaa = Q.get('aa') === 'fxaa' ? new ShaderPass(FXAAShader) : null;
+  // FXAA (aa=fxaa, the render-mode default) instead of MSAA: much cheaper in software WebGL
+  const fxaa = (Q.get('aa') || (RENDER && msaa === 0 ? 'fxaa' : 'none')) === 'fxaa' ? new ShaderPass(FXAAShader) : null;
   if (fxaa) composer.addPass(fxaa);
   const film = new ShaderPass(FilmShader);
   composer.addPass(film);

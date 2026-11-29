@@ -13,9 +13,9 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ?
 const fps = +arg('fps', 24), W = +arg('w', 1280), H = +arg('h', 720), workers = +arg('workers', 2);
 const port = process.env.PORT || 8790;
 const out = arg('out', 'film/the-sustainable-set.mp4');
-// measured on a 4-core box (see QA notes): same look, about half the software-render time of the interactive defaults
+// render mode already defaults to FXAA without MSAA (about half the software-render time of 4x MSAA); add knobs here if needed
 const RENDER_DEFAULTS = '';
-const frameDir = arg('frames', 'film/frames');
+const frameDir = arg('frames', `film/frames-${W}x${H}-${fps}`); // per format, so frames from another resolution are never reused
 mkdirSync(frameDir, { recursive: true }); mkdirSync(dirname(out), { recursive: true });
 const extra = arg('q', RENDER_DEFAULTS);
 const url = `http://localhost:${port}/index.html?mode=render&w=${W}&h=${H}${extra}`;
@@ -63,6 +63,6 @@ if (arg('encode', '1') === '1' && first === 0 && last >= Math.round(duration * f
   const n = readdirSync(frameDir).filter((x) => x.endsWith('.jpg')).length;
   console.log(`encoding ${n} frames → ${out}`);
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(fps), '-i', join(frameDir, 'f%05d.jpg'),
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: 'inherit' });
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', String(arg('crf', '21')), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: 'inherit' });
   console.log('done:', out);
 }

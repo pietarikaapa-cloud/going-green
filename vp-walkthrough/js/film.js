@@ -86,13 +86,13 @@ export function buildTimeline(metas) {
     [12, [-6, 3.3, 15.4], [6, 2.6, -4]],
     [16, [24, 3.3, 15.4], [36, 2.6, -4]],
     [20, [54, 3.3, 15.4], [66, 2.6, -4]],
-    [23.8, [67.6, 2.7, 15.5], [60, 2.8, -1.5]],
-    [OUTRO - 2.8, [69.6, 2.6, 15.7], [59, 2.9, -0.5]],  // past the last stage, looking back into it
+    [23.8, [67.6, 2.7, 15.5], [60, 3.3, -1.5]],
+    [OUTRO - 2.8, [69.6, 2.6, 15.7], [59, 3.6, -0.5]],  // past the last stage, looking back into it
   ];
   track.forEach(([dt, p, l], k) => keys.push({ t: cut + dt, pos: v3(p), look: v3(l), cut: k === 0 }));
   captions.push({ t: cut + 1.2, d: 7.0, text: 'No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.' });
   captions.push({ t: cut + 9.0, d: 7.0, text: 'But the LED walls, render computers and AI models all use power too. That is the next question.' });
-  titles.push({ t: cut + 21.4, d: OUTRO - 2.8 - 21.4, number: -1, title: 'Next: calculate the footprint', subtitle: 'How much energy did the digital tools in this film use?' });
+  titles.push({ t: cut + 22.2, d: OUTRO - 2.8 - 22.2, number: -1, title: 'Next: calculate the footprint', subtitle: 'How much energy did the digital tools in this film use?' });
   const duration = t + OUTRO;
   keys.sort((a, b) => a.t - b.t);
   // shots: runs of keys between cuts; the spline never interpolates across a cut
