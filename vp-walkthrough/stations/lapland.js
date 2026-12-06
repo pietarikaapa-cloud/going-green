@@ -2,6 +2,11 @@
 import * as THREE from 'three';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loadTexture, loadGLTF } from '../js/assets.js';
+import { makeDrift, makePuffs } from './fx/particles.js';
+
+// sourced CC0 assets (Poly Haven): see assets/CREDITS.md
+const TX = (id, kind, repeat) => loadTexture(`assets/textures/${id}/${id}_${kind}_1k.jpg`, { srgb: kind === 'diff', repeat }).catch(() => null);
 
 export const meta = {
   id: 'lapland', number: 1,
@@ -194,10 +199,16 @@ function woodTexture(kit, base = '#7a5a3a', seed = 5) {
 }
 
 // ---------------------------------------------------------------------------
-export function create(ctx) {
+export async function create(ctx) {
   const { kit, group } = ctx;
   const low = ctx.quality === 'low';
   const R = ctx.rng(2026);
+  // real snow and bark scans (normal + roughness detail), a brass storm lantern
+  const [snowD, snowN, snowRgh, snowNw, barkD, barkN, barkR, lanternG] = await Promise.all([
+    TX('snow_02', 'diff', [1, 1]), TX('snow_02', 'nor_gl', [11, 5.5]), TX('snow_02', 'rough', [11, 5.5]), TX('snow_02', 'nor_gl', [1, 1]),
+    TX('pine_bark', 'diff', [1, 1.5]), TX('pine_bark', 'nor_gl', [1, 1.5]), TX('pine_bark', 'rough', [1, 1.5]),
+    loadGLTF('assets/models/Lantern_01/Lantern_01_1k.gltf').catch(() => null),
+  ]);
 
   const vol = kit.makeLEDVolume({ radius: WALL_R, arcDeg: 150, height: 7, center: [0, 0, WALL_CZ], ceiling: true, ceilingHeight: 7.2, revealMode: 'panels' });
   const W = vol.world;
@@ -372,7 +383,8 @@ export function create(ctx) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: snowWorldMap, roughness: 0.9, metalness: 0 });
+    const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: snowD || snowWorldMap, normalMap: snowNw, roughness: 0.9, metalness: 0 });
+    if (snowNw) m.normalScale.set(0.8, 0.8);
     const terrain = new THREE.Mesh(g, m); terrain.frustumCulled = false;
     W.add(terrain);
   }
@@ -399,6 +411,7 @@ export function create(ctx) {
   }
   const nearTrail = (x, z) => { let m = 1e9; for (const p of trail) m = Math.min(m, Math.hypot(p.x - x, p.y - z)); return m; };
   const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, bumpMap: noiseT, bumpScale: 0.4 });
+  if (snowNw) { treeMat.normalMap = snowNw; treeMat.normalScale.set(1.2, 1.2); }
   const dummy = new THREE.Object3D();
   function scatter(geo, count, dmin, dmax, hmin, hmax, clump, tries = 20) {
     const im = new THREE.InstancedMesh(geo, treeMat, count);
@@ -490,6 +503,10 @@ export function create(ctx) {
   const DEER = [[19, -48, 0.4], [22.5, -52, 2.8], [25, -46.5, -0.3], [27.5, -55, 1.2], [16.5, -55, 0.2], [30, -50, 3.0], [-24, -70, 1.8]];
   const deer = new THREE.InstancedMesh(reindeerGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), DEER.length);
   deer.frustumCulled = false; W.add(deer);
+  const breathAt = DEER.map(() => new THREE.Vector3());
+  const breath = makePuffs(breathAt, { per: 3, period: 3.6, rise: 0.12, drift: [0.25, 0.05], grow: 2.6, size: 0.22, color: 0xe6eeff, opacity: 0.5 });
+  W.add(breath.points);
+  const headLocal = new THREE.Vector3(1.32, 1.36, 0);
   function placeDeer(t) {
     DEER.forEach(([x, z, ry], i) => {
       const walk = i % 3 === 0 ? (t * 0.25) % 30 - 15 : 0;
@@ -498,8 +515,10 @@ export function create(ctx) {
       dummy.rotation.set(0, ry + 0.04 * Math.sin(t * 0.4 + i), 0.03 * Math.sin(t * 0.7 + i * 2));
       const s = 0.95 + (i % 3) * 0.06; dummy.scale.set(s, s, s);
       dummy.updateMatrix(); deer.setMatrixAt(i, dummy.matrix);
+      breathAt[i].copy(headLocal).applyMatrix4(dummy.matrix);
     });
     deer.instanceMatrix.needsUpdate = true;
+    breath.update(t);
   }
 
   // ---------------- virtual footprints (continue the physical trail) ----------------
@@ -576,7 +595,8 @@ export function create(ctx) {
     drawPrints(c, 'bump');
   });
   snowBump.colorSpace = THREE.NoColorSpace;
-  const snowMat = addDissolve(new THREE.MeshStandardMaterial({ color: 0xdde4f0, map: snowMap, bumpMap: snowBump, bumpScale: 1.2, roughness: 0.82, roughnessMap: noiseT, metalness: 0 }), dU, { spark: 1 });
+  const snowMat = addDissolve(new THREE.MeshStandardMaterial({ color: 0xdde4f0, map: snowMap, bumpMap: snowBump, bumpScale: 1.2, normalMap: snowN, roughness: 0.9, roughnessMap: snowRgh || noiseT, metalness: 0 }), dU, { spark: 1 });
+  if (snowN) snowMat.normalScale.set(0.9, 0.9);
   {
     const RN = low ? 36 : 56, AN = low ? 120 : 180, r0 = 1.9, r1 = WALL_R - 0.03, a0 = -80 * deg, a1 = 80 * deg;
     const pos = [], uv = [], idx = [];
@@ -618,6 +638,7 @@ export function create(ctx) {
 
   // physical tykky spruces
   const physTreeMat = addDissolve(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, bumpMap: noiseT, bumpScale: 0.5 }), dU);
+  if (snowNw) { physTreeMat.normalMap = snowNw; physTreeMat.normalScale.set(1.4, 1.4); }
   const physTrees = [[-6.3, -5.7, 3.5, 3], [-4.5, -7.7, 2.6, 5], [6.7, -4.5, 3.1, 8]];
   for (const [x, z, h, s] of physTrees) {
     const m = new THREE.Mesh(tykkyGeometry(100 + s, { segW: 20, segH: 14, lumps: 12 }), physTreeMat);
@@ -681,7 +702,7 @@ export function create(ctx) {
     bark.wrapS = bark.wrapT = THREE.RepeatWrapping; bark.repeat.set(1, 3);
     const lg = new THREE.Group();
     const L = 2.3, rad = 0.17;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.08, L, 20, 6), addDissolve(new THREE.MeshStandardMaterial({ map: bark, roughness: 0.9, bumpMap: noiseT, bumpScale: 1.0 }), dU));
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad * 1.08, L, 20, 6), addDissolve(barkD ? new THREE.MeshStandardMaterial({ map: barkD, normalMap: barkN, roughnessMap: barkR, roughness: 1 }) : new THREE.MeshStandardMaterial({ map: bark, roughness: 0.9, bumpMap: noiseT, bumpScale: 1.0 }), dU));
     trunk.rotation.z = Math.PI / 2; lg.add(trunk);
     const ends = kit.canvasTexture(128, 128, (c, w, h) => {
       c.fillStyle = '#c9a77a'; c.fillRect(0, 0, w, h);
@@ -708,6 +729,26 @@ export function create(ctx) {
 
   // stage light (the wall spill is the second)
   const ceilL = new THREE.PointLight(0x6cffc0, 0, 15, 1.5); ceilL.position.set(-1, 6.9, -4); group.add(ceilL);
+
+  // a real brass storm lantern on the snow beside the sled: a warm practical against the blue (third light)
+  const LANT = new THREE.Vector3(1.45, 0, -4.75); LANT.y = snowH(LANT.x, LANT.z) - 0.01;
+  const lantern = new THREE.Group(); lantern.position.copy(LANT); lantern.rotation.y = 0.6;
+  let lanternGlass = null;
+  if (lanternG) {
+    const m = lanternG.scene; m.scale.setScalar(1.45); lantern.add(m);
+    m.traverse((o) => { if (o.isMesh) { o.castShadow = true; if (/glass/i.test(o.material.name)) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffa040); o.material.emissiveIntensity = 2.5; lanternGlass = o.material; } } });
+  }
+  group.add(lantern);
+  const lanternL = new THREE.PointLight(0xffa24a, 0, 4.5, 1.8); lanternL.position.set(LANT.x, LANT.y + 0.24, LANT.z); group.add(lanternL);
+
+  // wind-blown snow: fine crystals drifting across the stage, and a matching drift in the virtual snowfield
+  const bayDrift = makeDrift({ count: low ? 700 : 1500, box: [-12, 0, -10.5, 12, 7, 9], fall: 0.35, wind: [0.55, 0.12], sway: 0.25, gust: 0.6, size: 0.022, color: 0xe8f0ff, opacity: 0.85, seed: 11 });
+  group.add(bayDrift.points);
+  const worldDrift = makeDrift({ count: low ? 1200 : 2600, box: [-34, 0, -70, 34, 14, -9.5], fall: 0.4, wind: [0.7, 0.1], sway: 0.4, gust: 0.8, size: 0.05, color: 0xdfe8ff, opacity: 0.8, seed: 12 });
+  W.add(worldDrift.points);
+  // ground blizzard: a low, faster stream of spindrift skimming over the virtual snow
+  const spindrift = makeDrift({ count: low ? 600 : 1400, box: [-30, 0.2, -48, 30, 1.4, -10], fall: 0.05, wind: [2.6, 0.4], sway: 0.15, gust: 0.3, size: 0.04, color: 0xeef3ff, opacity: 0.55, seed: 13 });
+  W.add(spindrift.points);
 
   // ---------------- interactive controls ----------------
   {
@@ -786,6 +827,13 @@ export function create(ctx) {
       // light the physical set like the world: cold blue, tinted green by the aurora
       spillC.copy(cBlue).lerp(cGreen, 0.35 * aur).lerp(cMoon, night * 0.7);
       vol.setSpill(spillC, THREE.MathUtils.lerp(7, 4, night) * (0.85 + 0.15 * aur));
+      // drifting snow + lantern follow the dressing
+      bayDrift.update(t); worldDrift.update(t); spindrift.update(t);
+      bayDrift.points.visible = dU.uRev.value > 0.05; bayDrift.uniforms.uOpacity.value = 0.85 * Math.min(1, dU.uRev.value * 1.5);
+      lantern.visible = dU.uRev.value > 0.6;
+      const lf = 0.88 + 0.08 * Math.sin(t * 9.1) + 0.04 * Math.sin(t * 23.7 + 0.7);
+      lanternL.intensity = lantern.visible ? 1.6 * lf : 0;
+      if (lanternGlass) lanternGlass.emissiveIntensity = 2.5 * lf;
       ceilL.intensity = 3 * aur * state.reveal * (1 - 0.3 * night) * (0.92 + 0.08 * Math.sin(t * 0.3));
       vol.update(state);
       void lt;

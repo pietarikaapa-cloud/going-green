@@ -4,6 +4,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { loadTexture } from '../js/assets.js';
+
+// sourced CC0 scans (Poly Haven), see assets/CREDITS.md
+const TX = (id, kind) => loadTexture(`assets/textures/${id}/${id}_${kind}_1k.jpg`, { srgb: kind === 'diff' }).catch(() => null);
+const PBR = async (id) => { const [d, n, r] = await Promise.all([TX(id, 'diff'), TX(id, 'nor_gl'), TX(id, 'rough')]); return d ? { d, n, r } : null; };
 
 export const meta = {
   id: 'snow-street', number: 2,
@@ -190,20 +195,32 @@ const HALO_FS = /* glsl */`
 
 const SKY_VS = `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const SKY_FS = /* glsl */`
-  uniform vec3 uZen, uHor, uGlow; varying vec3 vD;
+  uniform vec3 uZen, uHor, uGlow, uTint; uniform sampler2D uPlate; uniform float uHasPlate, uTime; varying vec3 vD;
   void main() {
     float h = max(vD.y, 0.0);
     vec3 c = mix(uHor, uZen, pow(smoothstep(0.0, 0.75, h), 0.7));
+    if (uHasPlate > 0.5) {
+      // photographed overcast night sky (Poly Haven backplate, top 55 % of the equirect), slowly drifting
+      float u = atan(vD.x, -vD.z) / 6.2831853 + 0.5 + uTime * 0.0004;
+      float el = degrees(asin(clamp(vD.y, -1.0, 1.0)));
+      float v = 1.0 - (90.0 - el) / 99.0;
+      vec3 p = texture2D(uPlate, vec2(u, clamp(v, 0.002, 0.998))).rgb;
+      c = mix(c, p * uTint, smoothstep(0.02, 0.2, h));
+    }
     float glow = pow(max(-vD.z, 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.35, h));
     c = mix(c, uGlow, glow * 0.6);
     if (vD.y < 0.0) c = uHor;
     gl_FragColor = vec4(c, 1.0);
   }`;
 
-export function create(ctx) {
+export async function create(ctx) {
   const { kit, group, rng } = ctx;
   const low = ctx.quality === 'low';
   const R = rng(2024);
+  const [brickS, slateS, tarS, skyPlate] = await Promise.all([
+    PBR('medieval_red_brick'), PBR('roof_slates_03'), PBR('asphalt_02'),
+    loadTexture('assets/hdri/kloppenheim_07_puresky/kloppenheim_07_puresky_2k_sky.jpg', { srgb: true, wrap: false }).catch(() => null),
+  ]);
 
   // ---------------------------------------------------------------- textures
   const noise = kit.noiseTexture(256, 77, { contrast: 1.1 });
@@ -282,17 +299,21 @@ export function create(ctx) {
   const SU = {
     tSNoise: { value: noise }, uLamps: { value: lampVecs }, uLampCol: { value: lampCol },
     uLampI: { value: 34 }, uOrigin: { value: ctx.origin.clone() },
+    uCars: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uWet: { value: 1 },
   };
   const snowWorld = { value: 1 }, snowPhys = { value: 0 };
   const gainWorld = { value: 1 }, gainPhys = { value: 0.22 }; // physical snow is lit by real lights + wall spill: matched to the virtual road at the wall base
 
-  function mk(params, { space = 'world', road = false, pave = false, scale = [1, 1], side = 0 } = {}) {
+  function mk(params, { space = 'world', road = false, pave = false, scale = [1, 1], side = 0, pbr = null, norScale = 1 } = {}) {
+    if (pbr) params = Object.assign({}, params, { map: pbr.d });
     const m = new THREE.MeshStandardMaterial(params);
     const lamps = space === 'world';
     const defs = {};
     if (road) defs.SP_ROAD = ''; if (pave) defs.SP_PAVE = ''; if (lamps) defs.SP_LAMPS = ''; if (params.map) defs.SP_WUV = '';
+    if (pbr && pbr.n) defs.SP_WNOR = ''; if (pbr && pbr.r) defs.SP_WROUGH = '';
     m.defines = defs;
-    const own = { uSnowGain: lamps ? gainWorld : gainPhys, uSnow: lamps ? snowWorld : snowPhys, uMapScale: { value: new THREE.Vector2(1 / scale[0], 1 / scale[1]) }, uSideSnow: { value: side } };
+    const own = { uSnowGain: lamps ? gainWorld : gainPhys, uSnow: lamps ? snowWorld : snowPhys, uMapScale: { value: new THREE.Vector2(1 / scale[0], 1 / scale[1]) }, uSideSnow: { value: side },
+      tNor: { value: pbr && pbr.n }, tRough: { value: pbr && pbr.r }, uNorScale: { value: norScale } };
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, SU, own);
       sh.vertexShader = sh.vertexShader
@@ -307,6 +328,13 @@ export function create(ctx) {
         .replace('#include <common>', `#include <common>
           uniform float uSnow; uniform float uSnowGain; uniform sampler2D tSNoise; uniform vec2 uMapScale; uniform float uSideSnow;
           uniform vec3 uLamps[8]; uniform vec3 uLampCol; uniform float uLampI;
+          uniform vec4 uCars[2]; uniform float uWet;
+          #ifdef SP_WNOR
+            uniform sampler2D tNor; uniform float uNorScale;
+          #endif
+          #ifdef SP_WROUGH
+            uniform sampler2D tRough;
+          #endif
           varying vec3 vLoc; varying vec3 vWN;
           float spCover; float spTrack;`)
         .replace('#include <map_fragment>', `
@@ -343,13 +371,56 @@ export function create(ctx) {
             spCover *= 1.0 - 0.22 * spPath * smoothstep(0.4, 0.75, spN2);
           #endif
           vec3 spSnow = vec3(0.80, 0.84, 0.90) * (0.9 + 0.12 * spN2) * uSnowGain;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.155, 0.15), spTrack * uSnow * 0.5);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.105, 0.1), spTrack * uSnow * 0.7);
           diffuseColor.rgb = mix(diffuseColor.rgb, spSnow, spCover);`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          #ifdef SP_WROUGH
+            roughnessFactor *= texture2D(tRough, spUV * uMapScale).g;
+          #endif
           roughnessFactor = mix(roughnessFactor, 0.8, spCover);
-          roughnessFactor = mix(roughnessFactor, 0.32, spTrack * uSnow);`)
+          roughnessFactor = mix(roughnessFactor, 0.12, spTrack * uSnow * uWet);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          #ifdef SP_WNOR
+          {
+            vec3 tn = texture2D(tNor, spUV * uMapScale).xyz * 2.0 - 1.0;
+            tn.xy *= uNorScale * (1.0 - spCover * 0.85);
+            vec3 Tw, Bw;
+            if (spA.y > max(spA.x, spA.z)) { Tw = vec3(1.0, 0.0, 0.0); Bw = vec3(0.0, 0.0, -1.0); }
+            else if (spA.x > spA.z) { Tw = vec3(0.0, 0.0, sign(spN.x)); Bw = vec3(0.0, 1.0, 0.0); }
+            else { Tw = vec3(-sign(spN.z), 0.0, 0.0); Bw = vec3(0.0, 1.0, 0.0); }
+            vec3 nw = normalize(Tw * tn.x + Bw * tn.y + spN * max(tn.z, 0.2));
+            normal = normalize((viewMatrix * vec4(nw, 0.0)).xyz);
+          }
+          #endif`)
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           #ifdef SP_LAMPS
+          {
+            // wet glints: the sodium lamps and passing headlights reflect in the slush tracks and wet tarmac
+            vec3 V = normalize(cameraPosition - uOrigin - vLoc);
+            vec3 Nw = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
+            float gloss = clamp(1.0 - roughnessFactor, 0.0, 1.0);
+            float shin = 8.0 + 220.0 * gloss * gloss;
+            for (int i = 0; i < 8; i++) {
+              vec3 L = uLamps[i] - vLoc; float d = length(L); vec3 Ld = L / d;
+              float att = pow(clamp(1.0 - pow(d / 60.0, 4.0), 0.0, 1.0), 2.0) / max(d * d * 0.25, 0.01);
+              float sp = pow(max(dot(Nw, normalize(Ld + V)), 0.0), shin) * (shin + 8.0) / 25.0;
+              reflectedLight.directSpecular += uLampCol * (uLampI * 0.06 * att * sp * gloss);
+            }
+            for (int i = 0; i < 2; i++) {
+              vec4 cr = uCars[i]; if (cr.w <= 0.0) continue;
+              float dir = cr.z, cz = cr.y;  // (x, z, heading along z: +1 / -1, headlight intensity)
+              float ahead = (vLoc.z - cz) * dir - 2.2;
+              float lat = vLoc.x - cr.x;
+              float pool = smoothstep(0.0, 3.0, ahead) * exp(-ahead / 16.0) * exp(-lat * lat / (0.9 + ahead * 0.08));
+              float up = smoothstep(0.3, 0.9, Nw.y);
+              reflectedLight.directDiffuse += vec3(1.0, 0.93, 0.8) * (cr.w * 2.4 * pool * up) * BRDF_Lambert(material.diffuseColor);
+              // headlight glare reflected on the wet road toward the camera
+              vec3 hp = vec3(cr.x, 0.7, cz + dir * 2.2);
+              vec3 Lh = hp - vLoc; float dh = length(Lh);
+              float sh = pow(max(dot(Nw, normalize(Lh / dh + V)), 0.0), shin);
+              reflectedLight.directSpecular += vec3(1.0, 0.95, 0.85) * (cr.w * 6.0 * sh * gloss / max(dh, 1.0));
+            }
+          }
           {
             float acc = 0.0;
             for (int i = 0; i < 8; i++) {
@@ -370,12 +441,12 @@ export function create(ctx) {
   // material sets: identical looks for the real set (lit by real lights) and the virtual street (analytic lamps)
   function mats(space) {
     return {
-      tarmac: mk({ color: 0xffffff, map: tarmacTex, roughness: 0.85 }, { space, road: true, scale: [2.2, 2.2] }),
+      tarmac: mk({ color: tarS ? 0x9a9a9a : 0xffffff, map: tarmacTex, roughness: tarS ? 0.95 : 0.85 }, { space, road: true, scale: tarS ? [3, 3] : [2.2, 2.2], pbr: tarS }),
       pave: mk({ color: 0xffffff, map: paveTex, roughness: 0.8 }, { space, pave: true, scale: [1.8, 1.8] }),
       kerb: mk({ color: 0xffffff, map: graniteTex, roughness: 0.7 }, { space, scale: [0.3, 0.915] }),
-      brick: mk({ color: 0xffffff, map: brickTex, roughness: 0.9 }, { space, scale: [1.35, 0.6], side: 0.12 }),
+      brick: mk({ color: 0xffffff, map: brickTex, roughness: 0.9 }, { space, scale: brickS ? [2, 2] : [1.35, 0.6], side: 0.12, pbr: brickS, norScale: 1.2 }),
       stone: mk({ color: 0xffffff, map: stoneTex, roughness: 0.75 }, { space, scale: [0.8, 0.8], side: 0.1 }),
-      slate: mk({ color: 0xffffff, map: slateTex, roughness: 0.55 }, { space, scale: [1.6, 1.2] }),
+      slate: mk({ color: slateS ? 0x8a8e96 : 0xffffff, map: slateTex, roughness: slateS ? 0.8 : 0.55 }, { space, scale: slateS ? [3, 3] : [1.6, 1.2], pbr: slateS }),
       garden: mk({ color: 0x3b3a2e, roughness: 0.95 }, { space }),
       iron: mk({ color: 0x0d0e10, roughness: 0.5, metalness: 0.6 }, { space, side: 0.25 }),
       post: mk({ color: 0x3b3e42, roughness: 0.55, metalness: 0.5 }, { space, side: 0.04 }),
@@ -463,7 +534,8 @@ export function create(ctx) {
   world.fog = new THREE.FogExp2(fogCol, 0.022);
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
     vertexShader: SKY_VS, fragmentShader: SKY_FS, side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uZen: { value: new THREE.Color(0x283149) }, uHor: { value: fogCol }, uGlow: { value: new THREE.Color(0x7a6a66) } },
+    uniforms: { uZen: { value: new THREE.Color(0x283149) }, uHor: { value: fogCol }, uGlow: { value: new THREE.Color(0x7a6a66) },
+      uPlate: { value: skyPlate }, uHasPlate: { value: skyPlate ? 1 : 0 }, uTint: { value: new THREE.Color(0.2, 0.22, 0.3) }, uTime: { value: 0 } },
   }));
   sky.renderOrder = -1; world.add(sky);
   const hemi = new THREE.HemisphereLight(0x7d90bb, 0x3a3634, 1.1);

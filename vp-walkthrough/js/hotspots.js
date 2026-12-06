@@ -1,22 +1,24 @@
-// "What is what": markers over the set. In the walkthrough they are a quiz; in the film they are labels.
+// "What is what": markers over the set. In the walkthrough they are a quiz (identify, or "spot it" when a picker is set);
+// in the film they are colour-coded labels.
 import * as THREE from 'three';
 
 export const KINDS = {
-  physical: { name: 'Real prop on the stage', short: 'Physical' },
-  virtual: { name: 'Only on the LED wall', short: 'Virtual' },
-  ai: { name: 'Generated with AI', short: 'AI-generated' },
-  tech: { name: 'Stage technology', short: 'Stage tech' },
+  physical: { name: 'Real prop on the stage', short: 'Physical', hint: 'You could touch it' },
+  virtual: { name: 'Only on the LED wall', short: 'On the wall', hint: 'Pixels behind the set' },
+  ai: { name: 'Generated with AI', short: 'AI-generated', hint: 'Made by a model' },
+  tech: { name: 'Stage technology', short: 'Stage tech', hint: 'Kit that makes VP work' },
 };
 
-export function createHotspots(layer, camera, { onProgress } = {}) {
-  let bay = null, items = [], mode = 'quiz', open = null;
+export function createHotspots(layer, camera, { onProgress, onAnswer } = {}) {
+  let bay = null, items = [], mode = 'quiz', open = null, picker = null;
   const answers = {}; // stationId -> { hotspotId: { kind, correct } }
   const v = new THREE.Vector3();
 
   const card = document.createElement('div');
   card.className = 'hs-card'; card.hidden = true;
   card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Identify this');
-  // the card lives on <body> (not inside the marker layer) so it stacks above the station panel
+  card.dataset.occlude = '';
+  // the card lives on <body> (not inside the marker layer) so it stacks above the stage monitor
   document.body.appendChild(card);
 
   function closeCard(refocus) {
@@ -24,36 +26,59 @@ export function createHotspots(layer, camera, { onProgress } = {}) {
     card.hidden = true; open = null; items.forEach((it) => { it.el.classList.remove('is-open'); it.el.setAttribute('aria-expanded', 'false'); });
     if (refocus && was && !was.el.hidden) was.el.focus();
   }
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { e.preventDefault(); closeCard(true); } });
+  window.addEventListener('keydown', (e) => {
+    if (!open) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeCard(true); return; }
+    // 1-4 answer while the question is showing
+    const b = /^[1-4]$/.test(e.key) && card.querySelectorAll('[data-kind]')[+e.key - 1];
+    if (b) { e.preventDefault(); e.stopPropagation(); b.click(); }
+  }, true);
 
-  function showCard(it) {
+  const nextOpen = () => items.find((x) => !x.el.hidden && !(answers[bay?.meta.id] || {})[x.h.id]);
+
+  function showCard(it, focus) {
     open = it;
     items.forEach((x) => { x.el.classList.toggle('is-open', x === it); x.el.setAttribute('aria-expanded', String(x === it)); });
     const st = answers[bay.meta.id] || {};
     const a = st[it.h.id];
+    const n = items.indexOf(it) + 1;
+    card.classList.toggle('ok', !!a && a.correct); card.classList.toggle('no', !!a && !a.correct);
     if (a) {
-      card.innerHTML = `<p class="hs-kind ${a.correct ? 'ok' : 'no'}">${a.correct ? 'Correct' : 'Not quite'} · ${KINDS[it.h.kind]?.short || it.h.kind}</p>
-        <h4>${it.h.label}</h4><p>${it.h.text}</p><button type="button" class="hs-close">Close</button>`;
+      const nx = nextOpen();
+      card.innerHTML = `<div class="hs-top"><span>Marker ${n} of ${items.length}</span><span>${a.correct ? '+1' : ''}</span></div>
+        <p class="hs-kind ${a.correct ? 'ok' : 'no'}">${a.correct ? 'Correct' : 'Not quite'} · ${KINDS[it.h.kind]?.short || it.h.kind}${a.correct ? '' : ` <em>(you said ${KINDS[a.kind]?.short || a.kind})</em>`}</p>
+        <h4>${it.h.label}</h4><p>${it.h.text}</p>
+        <div class="intro-actions">${nx ? `<button type="button" class="hs-close" data-next="${items.indexOf(nx)}">Next marker →</button>` : ''}<button type="button" class="hs-close" data-close>Close</button></div>`;
     } else {
-      card.innerHTML = `<p class="hs-q">What is this?</p><div class="hs-opts">${Object.entries(KINDS).map(([k, x]) =>
-        `<button type="button" data-kind="${k}">${x.name}</button>`).join('')}</div><button type="button" class="hs-close">Close</button>`;
+      card.innerHTML = `<div class="hs-top"><span>Marker ${n} of ${items.length}</span><span>Press 1–4</span></div><p class="hs-q">What is this?</p><div class="hs-opts">${Object.entries(KINDS).map(([k, x], i) =>
+        `<button type="button" data-kind="${k}"><span>${x.name}</span><small>${i + 1} · ${x.hint}</small></button>`).join('')}</div><button type="button" class="hs-close" data-close>Close</button>`;
     }
     card.hidden = false;
-    // keep keyboard users in the card: move focus to its first choice (or Close once answered)
-    if (document.activeElement === it.el || card.contains(document.activeElement)) card.querySelector(a ? '.hs-close' : '[data-kind]')?.focus();
+    // keep keyboard users in the card: move focus to its first choice (or the next step once answered)
+    if (focus || document.activeElement === it.el || card.contains(document.activeElement)) card.querySelector(a ? '.hs-close' : '[data-kind]')?.focus();
+  }
+
+  function record(it, kind) {
+    const id = bay.meta.id;
+    answers[id] = answers[id] || {};
+    const first = !answers[id][it.h.id];
+    if (first) answers[id][it.h.id] = { kind, correct: kind === it.h.kind };
+    const a = answers[id][it.h.id];
+    it.el.classList.remove('is-right', 'is-wrong');
+    it.el.classList.add(a.correct ? 'is-right' : 'is-wrong');
+    it.el.setAttribute('aria-label', `Marker ${items.indexOf(it) + 1}: ${it.h.label}, ${a.correct ? 'correct' : 'not quite'}`);
+    if (first) onAnswer?.({ correct: a.correct, h: it.h, meta: bay.meta, via: 'identify' });
+    onProgress?.(progress(bay.meta));
   }
 
   card.addEventListener('click', (e) => {
-    if (e.target.closest('.hs-close')) { closeCard(true); return; }
+    if (e.target.closest('[data-close]')) { closeCard(true); return; }
+    const nx = e.target.closest('[data-next]');
+    if (nx) { showCard(items[+nx.dataset.next], true); return; }
     const b = e.target.closest('[data-kind]');
     if (!b || !open) return;
-    const id = bay.meta.id;
-    answers[id] = answers[id] || {};
-    answers[id][open.h.id] = { kind: b.dataset.kind, correct: b.dataset.kind === open.h.kind };
-    open.el.classList.add(answers[id][open.h.id].correct ? 'is-right' : 'is-wrong');
-    open.el.setAttribute('aria-label', `Hotspot ${items.indexOf(open) + 1}: ${open.h.label}, ${answers[id][open.h.id].correct ? 'correct' : 'not quite'}`);
-    showCard(open);
-    onProgress?.(progress(bay.meta));
+    record(open, b.dataset.kind);
+    showCard(open, true);
   });
 
   function progress(meta) {
@@ -62,6 +87,11 @@ export function createHotspots(layer, camera, { onProgress } = {}) {
     const done = Object.keys(st).length;
     const right = Object.values(st).filter((a) => a.correct).length;
     return { id: meta.id, total, done, right };
+  }
+
+  function label(i, h, st) {
+    if (mode !== 'quiz') return `${h.label} (${KINDS[h.kind]?.short || h.kind})`;
+    return st[h.id] ? `Marker ${i + 1}: ${h.label}, ${st[h.id].correct ? 'correct' : 'not quite'}` : `Marker ${i + 1}: identify this`;
   }
 
   function setBay(b) {
@@ -74,21 +104,33 @@ export function createHotspots(layer, camera, { onProgress } = {}) {
     const st = answers[b.meta.id] || {};
     (b.meta.hotspots || []).forEach((h, i) => {
       const el = document.createElement('button');
-      el.type = 'button'; el.className = 'hs';
-      el.innerHTML = `<span class="hs-dot">${i + 1}</span><span class="hs-label">${h.label}</span>`;
-      el.setAttribute('aria-label', mode !== 'quiz' ? h.label : st[h.id] ? `Hotspot ${i + 1}: ${h.label}, ${st[h.id].correct ? 'correct' : 'not quite'}` : `Hotspot ${i + 1}: identify this`);
+      el.type = 'button'; el.className = `hs k-${h.kind}`;
+      el.innerHTML = `<span class="hs-dot">${i + 1}</span><span class="hs-label"><small>${KINDS[h.kind]?.short || h.kind}</small>${h.label}</span>`;
+      el.setAttribute('aria-label', label(i, h, st));
       el.setAttribute('aria-expanded', 'false');
       if (st[h.id]) el.classList.add(st[h.id].correct ? 'is-right' : 'is-wrong');
-      el.addEventListener('click', (e) => { e.stopPropagation(); open === items[i] ? closeCard() : showCard(items[i]); });
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const it = items[i];
+        if (picker) { picker(it.h, it, (kind) => record(it, kind)); return; }
+        open === it ? closeCard() : showCard(it, e.detail === 0);
+      });
       layer.appendChild(el);
       items.push({ h, el, world: new THREE.Vector3(...h.pos).add(b.origin) });
     });
   }
 
+  const hit = (x, y, rects) => rects.some((r) => x > r.left - 14 && x < r.right + 14 && y > r.top - 14 && y < r.bottom + 14);
+
   return {
     answers, progress, setBay, closeCard,
+    get bay() { return bay; },
+    get items() { return items; },
+    // "spot it": while a picker is set, a tap on a marker calls picker(hotspot, item, record) instead of opening the card
+    setPicker(fn) { picker = fn; closeCard(); if (fn) layer.dataset.spot = '1'; else delete layer.dataset.spot; },
     setMode(m) { if (m !== mode) closeCard(); mode = m; layer.dataset.mode = m; },
-    update(w, h, visible, filmLocal) {
+    // occluders: DOMRects of UI covering the picture; markers under them are hidden so the visible ones can always be tapped
+    update(w, h, visible, filmLocal, occluders = []) {
       for (const it of items) {
         let show = visible;
         if (mode === 'label' && bay) {
@@ -102,12 +144,14 @@ export function createHotspots(layer, camera, { onProgress } = {}) {
         // film labels stay inside the picture: clear of the letterbox bars and the caption band
         const sy = (1 - v.y) / 2;
         const inFrame = mode !== 'label' || (sy > 0.1 && sy < 0.78 && v.x > -0.92 && v.x < 0.95);
-        it.el.hidden = !(show && onScreen && inFrame);
+        const px = (v.x + 1) / 2 * w, py = (1 - v.y) / 2 * h;
+        const covered = mode === 'quiz' && it !== open && hit(px, py, occluders);
+        it.el.hidden = !(show && onScreen && inFrame && !covered);
         if (!it.el.hidden) {
           // labels on the right half sit to the left of their marker so they never run off screen
           const flip = v.x > 0.35;
           it.el.classList.toggle('flip', flip);
-          it.el.style.transform = `translate(${((v.x + 1) / 2 * w).toFixed(1)}px, ${((1 - v.y) / 2 * h).toFixed(1)}px)${flip ? ' translateX(calc(-100% + 26px))' : ''}`;
+          it.el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)${flip && mode === 'label' ? ' translateX(calc(-100% + 34px))' : ''}`;
         }
       }
       if (open && open.el.hidden) closeCard();

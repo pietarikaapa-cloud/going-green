@@ -4,7 +4,7 @@ import { mat, canvasTexture, rng } from './kit.js';
 
 export const BAY_SPACING = 30;
 export const bayX = (i) => (i - 2) * BAY_SPACING;
-export const HALL = { minX: -94, maxX: 82, minZ: -14, maxZ: 17, height: 12, corridorZ: 9 };
+export const HALL = { minX: -94, maxX: 112, minZ: -14, maxZ: 17, height: 12, corridorZ: 9 };
 export const START = { pos: [-86, 1.65, 12.5], look: [-60, 1.9, 12.5] };
 
 function drapeGeometry(length, height, folds) {

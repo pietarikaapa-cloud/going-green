@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Sustainable Set</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="A first-person walkthrough and film of a virtual production studio: five stages showing how LED volumes and AI tools cut the footprint of filmmaking.">
+<meta name="description" content="A first-person walkthrough and film of a virtual production studio: stages showing how LED volumes and AI tools cut the footprint of filmmaking, and what the digital tools cost in turn.">
+<link rel="preload" href="fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/newsreader-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
@@ -15,84 +17,158 @@
 <canvas id="view" aria-label="3D view of the studio"></canvas>
 <div id="hotspots" class="hotspots" data-mode="quiz"></div>
 
-<!-- film overlays -->
+<!-- film overlays (also rendered into the film) -->
 <div id="titlecard" class="titlecard" hidden></div>
 <div id="captions" class="captions" aria-live="polite"></div>
-<div id="letterbox" class="letterbox" hidden><i></i><i></i></div>
+<div id="letterbox" class="letterbox" hidden>
+  <i><span class="osd-l" id="osd-prod">THE SUSTAINABLE SET</span><span class="osd-r" id="osd-scene"></span></i>
+  <i><span class="osd-l" id="osd-note">VIRTUAL PRODUCTION · SUSTAINABILITY</span><span class="osd-r" id="osd-tc">00:00:00:00</span></i>
+</div>
 
-<!-- start screen -->
-<section id="intro" class="intro">
-  <div class="intro-inner">
-    <p class="eyebrow">Virtual production · Sustainability</p>
-    <h1>The Sustainable Set</h1>
-    <p class="lede">Walk through a virtual production studio. Five stages show how LED volumes and AI tools replace flights, snow machines, crowds of extras and flooded sets, and what each one really is.</p>
-    <ol class="intro-stations" id="intro-stations"></ol>
-    <div class="intro-actions">
-      <button type="button" class="btn btn-primary" id="btn-walk" disabled>Walk the set</button>
-      <button type="button" class="btn" id="btn-film" disabled>Watch the film</button>
+<!-- start screen: a clapper slate -->
+<section id="intro" class="intro" aria-labelledby="intro-title">
+  <div class="slate">
+    <div class="slate-sticks" aria-hidden="true"><i></i><i></i></div>
+    <div class="slate-board">
+      <div class="slate-row slate-meta">
+        <span><small>Prod.</small>Virtual production</span>
+        <span><small>Scenes</small><b id="intro-count">06</b></span>
+        <span><small>Director</small>You</span>
+      </div>
+      <h1 id="intro-title">The Sustainable Set</h1>
+      <p class="lede">Walk a virtual production studio. Each stage starts bare: drag it into a virtual world, switch the LED wall and lights on and off, and work out what is real, what is on the wall and what was made with AI.</p>
+      <ol class="intro-stations" id="intro-stations"></ol>
+      <div class="intro-actions">
+        <button type="button" class="btn btn-primary" id="btn-walk" disabled><span class="rec-dot" aria-hidden="true"></span>Walk the set</button>
+        <button type="button" class="btn" id="btn-film" disabled>Watch the film</button>
+      </div>
+      <p class="intro-help" id="loading" role="status">Building the studio…</p>
+      <p class="intro-help"><b>Walk:</b> drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move, <kbd>Shift</kbd> to hurry, <kbd>1</kbd>–<kbd>6</kbd> to glide to a stage.</p>
     </div>
-    <p class="intro-help" id="loading">Building the studio…</p>
-    <p class="intro-help"><b>Walk:</b> drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move, <kbd>Shift</kbd> to hurry. Or use the stage buttons to glide there.</p>
   </div>
 </section>
 
-<!-- walkthrough HUD -->
+<!-- walkthrough HUD: an on-set monitor -->
 <div id="hud" class="hud" hidden>
-  <header class="hud-top">
-    <button type="button" class="chip" id="btn-menu" aria-label="The Sustainable Set: back to start">☰ The Sustainable Set</button>
-    <button type="button" class="chip" id="btn-identify" aria-pressed="true">Identify: on</button>
+  <div class="vf" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="cx"></i></div>
+
+  <header class="topbar" data-occlude>
+    <button type="button" class="tb-btn" id="btn-menu" aria-label="Menu: back to the start screen"><span class="burger" aria-hidden="true"></span><span class="tb-name">The Sustainable Set</span></button>
+    <span class="tally" id="tally"><i aria-hidden="true"></i><span id="tally-t">STBY</span></span>
+    <span class="slug" id="slug">Corridor</span>
+    <span class="tc" id="tc" aria-hidden="true">00:00:00:00</span>
+    <span class="score" id="score" title="Quiz score">Score <b id="score-n">0</b></span>
+    <button type="button" class="tb-btn" id="btn-identify" aria-pressed="true">Markers <b>on</b></button>
   </header>
 
-  <aside id="panel" class="panel" hidden>
-    <div class="panel-head"><p class="eyebrow" id="p-eyebrow"></p><button type="button" class="chip" id="btn-collapse" aria-expanded="true">Hide info</button></div>
-    <h2 id="p-title"></h2>
-    <p class="panel-sub" id="p-sub"></p>
-    <div class="reveal-toggle" role="group" aria-label="Set view">
-      <button type="button" id="btn-bare">Bare stage</button>
-      <button type="button" id="btn-world">Virtual world</button>
+  <div class="spot-banner" id="spot-banner" role="status" aria-live="polite" hidden></div>
+
+  <aside id="panel" class="panel" hidden data-occlude aria-label="Stage monitor">
+    <button type="button" class="sheet-handle" id="btn-collapse" aria-expanded="true" aria-controls="panel-more"><span aria-hidden="true"></span><b id="collapse-t">Hide controls</b></button>
+    <header class="p-slate">
+      <div class="p-sticks" aria-hidden="true"></div>
+      <div class="p-slate-row"><span class="p-sc" id="p-eyebrow">SC 01</span><span class="p-take" id="p-take">Take 1</span></div>
+      <h2 id="p-title"></h2>
+      <p class="panel-sub" id="p-sub"></p>
+    </header>
+
+    <section class="mod mod-wipe" aria-labelledby="wipe-h">
+      <div class="mod-h"><h3 id="wipe-h">Transform the stage</h3><output id="wipe-out" for="wipe">0%</output></div>
+      <div class="wipe">
+        <button type="button" id="btn-bare" class="wipe-end">Bare stage</button>
+        <input type="range" id="wipe" class="fader" min="0" max="100" step="1" value="0" aria-label="Bare stage to virtual world" aria-describedby="wipe-hint">
+        <button type="button" id="btn-world" class="wipe-end">Virtual world</button>
+      </div>
+      <p class="hint" id="wipe-hint">Drag to switch the LED wall on, module by module.</p>
+    </section>
+
+    <div class="panel-more" id="panel-more">
+      <p class="prose" id="p-summary"></p>
+
+      <section class="mod" aria-labelledby="layers-h">
+        <div class="mod-h"><h3 id="layers-h">Switch elements</h3></div>
+        <div class="keys" id="layers"></div>
+      </section>
+
+      <section class="mod" aria-labelledby="quiz-h">
+        <div class="mod-h"><h3 id="quiz-h">What is what?</h3><span class="mod-meta" id="p-score"></span></div>
+        <div class="seg" role="group" aria-label="Quiz mode">
+          <button type="button" id="q-identify" aria-pressed="true">Identify</button>
+          <button type="button" id="q-spot" aria-pressed="false">Spot it</button>
+        </div>
+        <p class="hint" id="quiz-hint">Tap a numbered marker in the scene and say what it is.</p>
+        <div class="legend" aria-hidden="true"><span class="k-physical">Physical</span><span class="k-virtual">On the wall</span><span class="k-ai">AI</span><span class="k-tech">Stage tech</span></div>
+      </section>
+
+      <section class="mod mod-ctl" id="mod-ctl" aria-labelledby="ctl-h">
+        <div class="mod-h"><h3 id="ctl-h">On this stage</h3></div>
+        <div id="p-controls" class="panel-controls"></div>
+      </section>
+
+      <section class="mod mod-power" aria-labelledby="pw-h">
+        <div class="mod-h"><h3 id="pw-h">Stage power</h3><output id="pw-kw">0 kW</output></div>
+        <div class="meter" aria-hidden="true"><i id="pw-bar"></i><span class="meter-ticks"></span></div>
+        <p class="pw-line"><b id="pw-co2">0 kg</b> CO₂e for a 10-hour day</p>
+        <div class="seg seg-3" role="group" aria-label="Power source">
+          <button type="button" data-src="grid" aria-pressed="true">Grid</button>
+          <button type="button" data-src="battery" aria-pressed="false">Battery</button>
+          <button type="button" data-src="diesel" aria-pressed="false">Diesel</button>
+        </div>
+        <p class="hint" id="pw-note">Rough on-stage load only. AI training, cloud rendering and making the hardware are extra: that is the next chapter.</p>
+      </section>
+
+      <details class="mod">
+        <summary>Why it is greener</summary>
+        <ul id="p-benefits" class="prose-list"></ul>
+      </details>
+      <details class="mod">
+        <summary>Digital tools used</summary>
+        <ul id="p-tools" class="tools"></ul>
+      </details>
     </div>
-    <div class="panel-body" id="panel-body">
-    <p id="p-summary"></p>
-    <div id="p-controls" class="panel-controls"></div>
-    <details open>
-      <summary>Why it is greener</summary>
-      <ul id="p-benefits"></ul>
-    </details>
-    <details>
-      <summary>Digital tools used</summary>
-      <ul id="p-tools" class="tools"></ul>
-    </details>
-    </div>
-    <p class="panel-score" id="p-score"></p>
   </aside>
 
-  <nav class="stations" id="stations" aria-label="Stages"></nav>
+  <nav class="stations" id="stations" aria-label="Stages" data-occlude></nav>
 
-  <div class="pad" id="pad" aria-hidden="true">
+  <div class="camview" id="camview" hidden>
+    <div class="cv-frame" aria-hidden="true"><i></i><i></i></div>
+    <div class="cv-osd" data-occlude>
+      <span class="cv-tag">A-CAM · tracked</span>
+      <span id="cv-lens">32 mm · T2.8</span>
+      <button type="button" class="tb-btn" id="btn-cam-exit">Back to eye view</button>
+    </div>
+    <p class="cv-note" id="cv-note" data-occlude>This is the tracked camera's view. The wall renders the virtual world for this exact position, so its perspective lines up with the real set.</p>
+  </div>
+
+  <div class="pad" id="pad" aria-hidden="true" data-occlude>
     <button type="button" data-f="1" tabindex="-1">▲</button>
     <button type="button" data-r="-1" tabindex="-1">◀</button>
     <button type="button" data-f="-1" tabindex="-1">▼</button>
     <button type="button" data-r="1" tabindex="-1">▶</button>
   </div>
+  <p class="toast" id="toast" role="status" aria-live="polite"></p>
 </div>
 
 <!-- film controls -->
 <div id="filmbar" class="filmbar" hidden>
-  <button type="button" class="chip" id="btn-film-pause">Pause</button>
-  <input type="range" id="film-scrub" min="0" max="100" step="0.1" value="0" aria-label="Film position">
-  <span class="mono" id="film-time">0:00</span>
-  <button type="button" class="chip" id="btn-film-exit">Exit film</button>
+  <button type="button" class="tb-btn" id="btn-film-pause">Pause</button>
+  <input type="range" class="fader" id="film-scrub" min="0" max="100" step="0.1" value="0" aria-label="Film position">
+  <span class="tc" id="film-time">0:00</span>
+  <button type="button" class="tb-btn" id="btn-film-exit">Exit film</button>
 </div>
 
 <!-- end -->
-<section id="end" class="intro" hidden>
-  <div class="intro-inner">
-    <p class="eyebrow">Stage 2 · Coming next</p>
-    <h1>Now count the cost</h1>
-    <p class="lede">Virtual production removes flights, set builds and generators. It adds LED walls, render computers, cloud storage and AI models. Next you will estimate the emissions of the digital tools used in this studio.</p>
-    <div id="end-score" class="end-score"></div>
-    <div class="intro-actions">
-      <button type="button" class="btn" id="btn-back">Back to the studio</button>
+<section id="end" class="intro" hidden aria-labelledby="end-title">
+  <div class="slate">
+    <div class="slate-sticks" aria-hidden="true"><i></i><i></i></div>
+    <div class="slate-board">
+      <div class="slate-row slate-meta"><span><small>Next</small>Footprint calculator</span><span><small>Status</small>Wrap</span></div>
+      <h1 id="end-title">Now count the cost</h1>
+      <p class="lede">Virtual production removes flights, set builds and generators. It adds LED walls, render computers, cloud storage and AI models. Next you will estimate the emissions of the digital tools used in this studio.</p>
+      <div id="end-score" class="end-score"></div>
+      <div class="intro-actions">
+        <button type="button" class="btn btn-primary" id="btn-back">Back to the studio</button>
+      </div>
     </div>
   </div>
 </section>
