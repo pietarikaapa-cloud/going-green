@@ -1,13 +1,13 @@
 // Boot: build the studio, load the five stations, run the walkthrough or the film.
 import * as THREE from 'three';
 import { createEngine } from './engine.js';
-import { buildStudio, bayAt, START } from './studio.js';
+import { buildStudio, bayAt, START, HALL } from './studio.js';
 import { makeKit, rng, ease } from './kit.js';
 import { createWalker } from './walk.js';
 import { createHotspots } from './hotspots.js';
 import { buildTimeline } from './film.js';
 
-export const STATION_FILES = ['lapland', 'snow-street', 'ai-crowd', 'flood', 'led-lighting'];
+export const STATION_FILES = ['lapland', 'snow-street', 'ai-crowd', 'flood', 'led-lighting', 'ai-impacts'];
 
 const params = new URLSearchParams(location.search);
 const RENDER = params.get('mode') === 'render';
@@ -46,7 +46,7 @@ async function boot() {
 
   // create stations
   const uiHosts = [];
-  const bays = studio.bays.map((bay, i) => {
+  const bays = await Promise.all(studio.bays.map(async (bay, i) => {
     const group = new THREE.Group();
     group.position.copy(bay.origin);
     scene.add(group);
@@ -55,9 +55,10 @@ async function boot() {
     const ctx = { THREE, group, origin: bay.origin.clone(), rng, quality, renderer: engine.renderer, ui: { controls } };
     ctx.kit = makeKit(ctx);
     let inst = { update() {} };
-    try { inst = mods[i].create(ctx) || inst; } catch (err) { console.error(`Station ${metas[i].id} create() failed`, err); }
+    // create() may be async (stations await sourced textures/models from js/assets.js)
+    try { inst = (await mods[i].create(ctx)) || inst; } catch (err) { console.error(`Station ${metas[i].id} create() failed`, err); }
     return Object.assign(bay, { group, inst, ctx, reveal: 0, revealTarget: 0, enteredAt: 0, visited: false });
-  });
+  }));
   scene.updateMatrixWorld(true);
   // r160 ignores scene.environmentIntensity: tone the studio reflections down per material instead.
   // Materials a station tuned itself (envMapIntensity != 1) are left alone.
@@ -164,7 +165,7 @@ async function boot() {
   }
   function startWalk() {
     const p = savedPose || { pos: new THREE.Vector3(...START.pos), look: new THREE.Vector3(...START.look) };
-    if (p.pos.x > 74 && p.pos.z > 9) { p.pos.x = 72; p.look.set(40, 1.9, p.pos.z); } // not straight back into the exit
+    if (p.pos.x > HALL.maxX - 8 && p.pos.z > 9) { p.pos.x = HALL.maxX - 10; p.look.set(HALL.maxX - 42, 1.9, p.pos.z); } // not straight back into the exit
     camera.position.copy(p.pos).setY(1.65); walker.lookAt(p.look); walker.stop();
     mode = 'walk'; show('intro', false); show('end', false); show('hud', true); show('filmbar', false); show('letterbox', false);
     capEl.innerHTML = ''; lastCap = ''; titleEl.hidden = true; lastTitle = '';
@@ -205,7 +206,7 @@ async function boot() {
     const b = e.target.closest('button'); if (!b) return;
     // glide time grows with distance (corridor route), 2 s for a short hop up to 8 s across the hall
     const secs = (x) => Math.min(8, 2 + Math.abs(camera.position.x - x) / 25);
-    if (b.dataset.i === 'end') { walker.glideTo([78, 1.65, 12.5], [82, 2, 12.5], secs(78)); return; }
+    if (b.dataset.i === 'end') { walker.glideTo([HALL.maxX - 4, 1.65, 12.5], [HALL.maxX, 2, 12.5], secs(HALL.maxX - 4)); return; }
     const i = +b.dataset.i;
     const o = bays[i].origin;
     walker.glideTo([o.x, 1.65, 5.5], [o.x, 2.4, -10], secs(o.x));
@@ -281,7 +282,7 @@ async function boot() {
       }
       const b = mode === 'walk' ? bayAt(camera.position, bays) : null;
       if (mode === 'walk' && b !== current) enterBay(b);
-      if (mode === 'walk' && camera.position.x > 76 && camera.position.z > 9) showEnd();
+      if (mode === 'walk' && camera.position.x > HALL.maxX - 6 && camera.position.z > 9) showEnd();
       bays.forEach((x) => {
         const sp = dt / 3.5; // seconds for a full transform
         x.reveal += Math.max(-sp, Math.min(sp, x.revealTarget - x.reveal));
