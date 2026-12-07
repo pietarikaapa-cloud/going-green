@@ -273,6 +273,7 @@ async function boot() {
   const clock = new THREE.Clock();
   $('loading').textContent = 'Ready. Doors open.';
   $('btn-walk').disabled = false; $('btn-film').disabled = false;
+  if (!RENDER && params.get('mode') === 'film') startFilm(); // deep link from the Displaced AI site: open straight into the film
   window.__app = { bays, timeline, walker, startFilm, startWalk, camera, ui, hotspots, regs, glideToStage, setFilmTime: (t) => { filmT = t; } };
 
   function loop() {

@@ -360,6 +360,9 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--t
 .filmbar input { flex: 1; min-width: 0; }
 .filmbar .tc { min-width: 3.5em; text-align: right; }
 body.render .filmbar, body.render .hud { display: none !important; }
+/* interactive film playback: the control bar lives in the bottom letterbox, so its burnt-in slug/timecode step aside */
+body:not(.render) .letterbox i:last-child, body:not(.render) .letterbox i:last-child * { color: transparent !important; }
+body:not(.render) .filmbar { opacity: .75; }
 body.render .titlecard, body.render .titlecard .tc-sticks { animation: none; }
 
 /* ---------- desktop: stage monitor as a right column; the 3D view centres in the space left of it ---------- */
