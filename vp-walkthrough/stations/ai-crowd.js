@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadTexture, loadGLTF } from '../js/assets.js';
 import { makePuffs, makeLitter } from './fx/particles.js';
+import { makeCrowd } from '../js/people.js';
 
 // sourced CC0 scans and models (Poly Haven), see assets/CREDITS.md
 const TX = (id, kind, repeat) => loadTexture(`assets/textures/${id}/${id}_${kind}_1k.jpg`, { srgb: kind === 'diff', repeat }).catch(() => null);
@@ -293,94 +294,6 @@ const flameFrag = `
     col = mix(col, vec3(1.0, 0.95, 0.8), pow(body, 5.0));
     gl_FragColor = vec4(col * body * uAmp * 3.0, body);
   }`;
-
-// ---------------------------------------------------------------- crowd figure
-const PART = { body: 0, head: 1, legL: 2, legR: 3, armL: 4, armR: 5 };
-function figureGeometry() {
-  const parts = [];
-  const add = (geo, part, pivot, color, tint) => {
-    geo = strip(geo);
-    const n = geo.attributes.position.count;
-    geo.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(n).fill(part), 1));
-    const pv = new Float32Array(n * 3); for (let i = 0; i < n; i++) pv.set(pivot, i * 3);
-    geo.setAttribute('aPivot', new THREE.BufferAttribute(pv, 3));
-    geo.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(n).fill(tint), 1));
-    setColor(geo, new THREE.Color(color));
-    parts.push(geo);
-  };
-  for (const s of [-1, 1]) {
-    const leg = new THREE.CylinderGeometry(0.075, 0.06, 0.86, 6, 1); leg.translate(s * 0.1, 0.45, 0);
-    add(leg, s < 0 ? PART.legL : PART.legR, [s * 0.1, 0.88, 0], 0x2a2724, 0.25);
-    const foot = new THREE.BoxGeometry(0.11, 0.07, 0.26); foot.translate(s * 0.1, 0.035, 0.05);
-    add(foot, s < 0 ? PART.legL : PART.legR, [s * 0.1, 0.88, 0], 0x141312, 0);
-    const arm = new THREE.CylinderGeometry(0.06, 0.05, 0.64, 5, 1); arm.translate(s * 0.27, 1.17, 0.0);
-    add(arm, s < 0 ? PART.armL : PART.armR, [s * 0.27, 1.47, 0], 0xffffff, 1);
-    const hand = new THREE.SphereGeometry(0.045, 5, 4); hand.translate(s * 0.27, 0.84, 0.02);
-    add(hand, s < 0 ? PART.armL : PART.armR, [s * 0.27, 1.47, 0], 0x6a5244, 0);
-  }
-  const coat = new THREE.CylinderGeometry(0.2, 0.27, 0.95, 8, 2); coat.translate(0, 1.07, 0);
-  add(coat, PART.body, [0, 0.95, 0], 0xffffff, 1);
-  const sh = new THREE.SphereGeometry(0.235, 8, 5); sh.scale(1, 0.42, 0.72); sh.translate(0, 1.5, -0.01);
-  add(sh, PART.body, [0, 0.95, 0], 0xffffff, 1);
-  const head = new THREE.SphereGeometry(0.105, 8, 6); head.scale(1, 1.15, 1); head.translate(0, 1.67, 0.03);
-  add(head, PART.head, [0, 1.55, 0], 0x6e5a4c, 0.0);
-  const hood = new THREE.SphereGeometry(0.13, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.62); hood.scale(1, 1.1, 1.05); hood.translate(0, 1.68, 0.0);
-  add(hood, PART.head, [0, 1.55, 0], 0xb0aaa0, 0.85);
-  return mergeGeometries(parts);
-}
-
-function crowdMaterial(uTime) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.92, metalness: 0, envMapIntensity: 0.4 });
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = uTime;
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>
-        attribute float aPart; attribute vec3 aPivot; attribute float aTint; attribute vec4 aAnim; attribute float aFade;
-        uniform float uTime; varying float vFade;
-        mat3 rx(float a){ float c = cos(a), s = sin(a); return mat3(1.0,0.0,0.0, 0.0,c,s, 0.0,-s,c); }
-        mat3 rz(float a){ float c = cos(a), s = sin(a); return mat3(c,s,0.0, -s,c,0.0, 0.0,0.0,1.0); }`)
-      .replace('#include <beginnormal_vertex>', `
-        float ph = aAnim.x + uTime * aAnim.w;
-        float walk = aAnim.y;
-        float sw = sin(ph);
-        float limb = 0.0;
-        if (aPart > 1.5 && aPart < 2.5) limb = -sw * 0.36 * walk;
-        else if (aPart > 2.5 && aPart < 3.5) limb = sw * 0.36 * walk;
-        else if (aPart > 3.5 && aPart < 4.5) limb = sw * 0.26 * walk + 0.05;
-        else if (aPart > 4.5) limb = -sw * 0.26 * walk + 0.05;
-        bool upper = aPart < 1.5 || aPart > 3.5;
-        float sway = (1.0 - walk) * 0.035 * sin(uTime * 0.55 + aAnim.x * 3.0);
-        mat3 Rl = rx(limb);
-        mat3 Rh = rx(aPart > 0.5 && aPart < 1.5 ? aAnim.z * 0.7 + 0.05 * sin(uTime * 0.4 + aAnim.x) : 0.0);
-        mat3 Ru = upper ? rz(sway + walk * 0.04 * sw) * rx(aAnim.z) : mat3(1.0);
-        vec3 objectNormal = Ru * Rh * Rl * vec3(normal);
-        #ifdef USE_TANGENT
-          vec3 objectTangent = vec3(tangent.xyz);
-        #endif`)
-      .replace('#include <begin_vertex>', `
-        vec3 transformed = vec3(position);
-        vec3 waist = vec3(0.0, 0.92, 0.0);
-        if (aPart > 1.5) transformed = aPivot + Rl * (transformed - aPivot);
-        if (aPart > 0.5 && aPart < 1.5) transformed = aPivot + Rh * (transformed - aPivot);
-        if (upper) transformed = waist + Ru * (transformed - waist);
-        transformed.y += walk * 0.032 * (1.0 - abs(sw));
-        vFade = aFade;`)
-      .replace('#include <color_vertex>', `
-        vColor = vec3(1.0);
-        #ifdef USE_COLOR
-          vColor *= color;
-        #endif
-        #ifdef USE_INSTANCING_COLOR
-          vColor *= mix(vec3(1.0), instanceColor.rgb, aTint);
-        #endif`);
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vFade;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        if (vFade < 0.999) { float hq = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453); if (hq > vFade) discard; }`);
-  };
-  m.customProgramCacheKey = () => 'ai-crowd-walkers';
-  return m;
-}
 
 // ---------------------------------------------------------------- create
 export async function create(ctx) {
@@ -674,17 +587,10 @@ export async function create(ctx) {
   const MAXN = HIGH ? 400 : 200;
   const FILM_N = HIGH ? 300 : 150;
   const uTime = { value: 0 };
-  const figGeo = figureGeometry();
-  const animAttr = new THREE.InstancedBufferAttribute(new Float32Array(MAXN * 4), 4);
-  const fadeAttr = new THREE.InstancedBufferAttribute(new Float32Array(MAXN).fill(1), 1);
-  fadeAttr.setUsage(THREE.DynamicDrawUsage);
-  figGeo.setAttribute('aAnim', animAttr); figGeo.setAttribute('aFade', fadeAttr);
-  const crowd = new THREE.InstancedMesh(figGeo, crowdMaterial(uTime), MAXN);
-  crowd.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  crowd.frustumCulled = false;
-  W.add(crowd);
+  // people (agent A): image-based crowd rendered from the real rigged human models (js/people.js)
+  const crowd = await makeCrowd(ctx.renderer, { max: MAXN, light: 0xc8a888, ambient: 0x0c0a09 });
+  W.add(crowd.mesh);
   const people = [];
-  const COATS = [0x4b4740, 0x3a342d, 0x5a4a36, 0x3f4436, 0x2e3035, 0x4d3a2c, 0x56524a, 0x2b2622, 0x5d5140, 0x37403f, 0x6a5a44, 0x433027];
   let crowdSeed = -1;
   function buildCrowd(seed) {
     crowdSeed = seed;
@@ -717,16 +623,13 @@ export async function create(ctx) {
         p.head = (p.dir > 0 ? 0 : Math.PI) + (r() - 0.5) * 0.25;
       }
       p.wob = r() * 6.28;
-      animAttr.setXYZW(i, r() * 6.28, walk, hunch, omega);
-      col.setHex(COATS[Math.floor(r() * COATS.length)]).multiplyScalar(0.7 + r() * 0.6);
-      crowd.setColorAt(i, col);
+      p.phase = r() * 6.28 + hunch * 0; p.walking = walk > 0 ? 1 : 0; p.model = Math.floor(r() * 64); p.tint = 0.6 + r() * 0.5;
       people.push(p);
     }
-    animAttr.needsUpdate = true; crowd.instanceColor.needsUpdate = true;
+    void col;
   }
   buildCrowd(FILM_SEED);
   const ZN = -14, ZF = -160, ZSPAN = ZN - ZF;
-  const me = crowd.instanceMatrix.array;
   function updateCrowd(t, count) {
     for (let i = 0; i < count; i++) {
       const p = people[i];
@@ -742,14 +645,11 @@ export async function create(ctx) {
       }
       const y = Math.abs(x) > 6 ? 0.12 : 0;
       const a = p.head + (p.type === 'stand' ? Math.sin(t * 0.13 + p.wob) * 0.25 : Math.sin(t * 0.35 + p.wob) * 0.05);
-      const c = Math.cos(a) * p.sc, s = Math.sin(a) * p.sc, o = i * 16;
-      me[o] = c; me[o + 1] = 0; me[o + 2] = -s; me[o + 3] = 0;
-      me[o + 4] = 0; me[o + 5] = p.sc; me[o + 6] = 0; me[o + 7] = 0;
-      me[o + 8] = s; me[o + 9] = 0; me[o + 10] = c; me[o + 11] = 0;
-      me[o + 12] = x; me[o + 13] = y; me[o + 14] = z; me[o + 15] = 1;
-      fadeAttr.array[i] = Math.max(0, fade);
+      // gait locked to ground speed (≈1.35 m per two-step cycle) so feet do not slide
+      const at = p.walking ? p.v * t / 1.35 * 1.03 + p.phase : t + p.phase;
+      crowd.set(i, x, y, z, a, { walk: p.walking, t: at, model: p.model, scale: p.sc * 1.02, fade: Math.max(0, fade), tint: p.tint });
     }
-    crowd.instanceMatrix.needsUpdate = true; fadeAttr.needsUpdate = true;
+    crowd.commit();
   }
 
   // ---------- LED spill: dirty sodium orange ----------
@@ -836,36 +736,15 @@ export async function create(ctx) {
   // green "neon" lamp off camera left, matching the virtual HOTEL sign
   const pGreen = new THREE.PointLight(0x86ff70, 0, 12, 1.6); pGreen.position.set(-8.6, 3.6, -5.2); group.add(pGreen);
 
-  // stand-ins: mannequins in long worn coats
-  function mannequin(coatHex, opts = {}) {
-    const g = new THREE.Group();
-    const fabTex = kit.noiseTexture(128, 31, { scale: 2, contrast: 0.5 }); fabTex.repeat.set(3, 3);
-    const fabric = new THREE.MeshStandardMaterial({ color: coatHex, roughness: 1, map: fabTex, envMap: W.environment || null, envMapIntensity: 0.3 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x23211f, roughness: 0.8 });
-    const skin = new THREE.MeshStandardMaterial({ color: 0x6e6a66, roughness: 0.5 }); // grey mannequin shell
-    for (const s of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.72, 10), dark); leg.position.set(s * 0.1, 0.38, 0); g.add(leg);
-      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.28), dark); shoe.position.set(s * 0.1, 0.04, 0.05); g.add(shoe);
-    }
-    const up = new THREE.Group(); up.position.y = 0.95; up.rotation.x = opts.hunch ?? 0.18; g.add(up);
-    const prof = [[0.0, -0.4], [0.28, -0.4], [0.27, -0.2], [0.25, 0.05], [0.22, 0.3], [0.245, 0.48], [0.22, 0.58], [0.12, 0.62], [0.075, 0.66], [0.0, 0.66]].map(([r, y]) => new THREE.Vector2(r, y));
-    const coat = new THREE.Mesh(new THREE.LatheGeometry(prof, 20), fabric); coat.scale.z = 0.78; up.add(coat);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.045, 8, 16), fabric); collar.rotation.x = Math.PI / 2; collar.position.y = 0.63; up.add(collar);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 18, 14), skin); head.scale.set(0.92, 1.18, 1); head.position.set(0, 0.79, 0.04); up.add(head);
-    if (opts.hat) { const hat = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: opts.hat, roughness: 1 })); hat.position.set(0, 0.82, 0.035); up.add(hat); }
-    for (const s of [-1, 1]) {
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), fabric); pad.scale.set(1.1, 0.8, 1); pad.position.set(s * 0.21, 0.52, 0); up.add(pad);
-      const arm = new THREE.Group(); arm.position.set(s * 0.255, 0.52, 0); arm.rotation.set(-(opts.armsFwd ?? 0.2), 0, s * (opts.armsFwd ? 0.04 : 0.02)); up.add(arm);
-      const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.068, opts.armsFwd ? 0.62 : 0.52, 10), fabric); sl.position.y = opts.armsFwd ? -0.3 : -0.25; arm.add(sl);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), skin); hand.position.y = -0.64; if (opts.armsFwd) arm.add(hand);
-    }
-    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    return g;
-  }
-  const m1 = mannequin(0x4a4234, { hat: 0x23201c }); m1.position.set(-1.7, 0, -5.2); m1.rotation.y = 0.3; group.add(m1);
-  const m2 = mannequin(0x3a3d35, { hunch: 0.3 }); m2.position.set(0.9, 0, -7.4); m2.rotation.y = Math.PI - 0.15; group.add(m2);
-  const m3 = mannequin(0x5a4836, { hunch: 0.24, armsFwd: 0.85 }); group.add(m3);
-  m3.position.set(DX + 0.72, 0, DZ + 0.4); m3.rotation.y = Math.atan2(DX - m3.position.x, DZ - m3.position.z);
+  // stand-ins (agent A): real rigged actors in dark coats, idling deterministically from state.time
+  const standIns = await kit.people([
+    { model: 'man_coat', clip: 'idle', pos: [-1.7, 0, -5.2], rotY: 0.3, timeOffset: 0.4 },
+    { model: 'woman_coat', clip: 'idle', pos: [0.9, 0, -7.4], rotY: Math.PI - 0.15, timeOffset: 1.3 },
+    { model: 'man_work', clip: 'idle', pos: [DX + 0.72, 0, DZ + 0.4], timeOffset: 0.9, tint: 0x8a8070 },
+  ]);
+  const [m1, m2, m3] = standIns.map((p) => p.root);
+  m3.rotation.y = Math.atan2(DX - m3.position.x, DZ - m3.position.z);
+  standIns.forEach((p) => { group.add(p.root); p.root.traverse((o) => { if (o.isMesh) o.material.envMap = W.environment || null; }); });
   // tape marks at their feet
   const tapeMat = new THREE.MeshStandardMaterial({ color: 0xff4fa0, roughness: 0.6, emissive: 0x401028, emissiveIntensity: 0.4 });
   for (const m of [m1, m2]) for (const r of [0, Math.PI / 2]) {
@@ -1012,6 +891,7 @@ export async function create(ctx) {
       skyMat.uniforms.uTime.value = T;
       steam.update(T); litter.update(T);
       updateCrowd(t, count);
+      standIns.update(T);
       fireL.intensity = 30 * fire(0.4);
       neonL.intensity = 26 * (0.8 + 0.2 * neonFlick(neonMeshes[0].seed));
       flames.forEach((f, i) => { f.material.uniforms.uTime.value = T; f.material.uniforms.uAmp.value = fire(i * 1.7); });

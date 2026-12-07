@@ -46,7 +46,7 @@ async function boot() {
 
   const mods = await Promise.all(STATION_FILES.map((f, i) => loadStation(f, i + 1)));
   const metas = mods.map((m, i) => Object.assign({ number: i + 1, walkLimitZ: -2, hotspots: [], benefits: [], tools: [] }, m.meta, { number: i + 1 }));
-  const studio = buildStudio(scene, metas);
+  const studio = await buildStudio(scene, metas);
 
   // create stations
   const uiHosts = [];
@@ -155,6 +155,7 @@ async function boot() {
       duration: timeline.duration,
       captions: timeline.captions,
       segments: timeline.segments.map((x) => ({ start: x.start, end: x.end })),
+      timeline, // QA: camAt(t) for path checks
       renderFrame(t) { filmFrame(t, 1 / 30); return true; },
     };
     // warm up: compile shaders by rendering each station once

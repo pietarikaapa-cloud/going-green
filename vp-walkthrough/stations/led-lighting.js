@@ -3,6 +3,11 @@
 // (tungsten + HMI on a diesel generator, or LED panels + wall light on grid / battery) and a live power readout.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loadTexture, loadGLTF } from '../js/assets.js';
+
+// sourced CC0 scans and models (Poly Haven), see assets/CREDITS.md
+const TXL = (id, kind, r) => loadTexture(`assets/textures/${id}/${id}_${kind}_1k.jpg`, { srgb: kind === 'diff', repeat: [r, r] }).catch(() => null);
+const GLL = (id) => loadGLTF(`assets/models/${id}/${id}_1k.gltf`).catch(() => null);
 
 // ---------- the numbers (approximate, shown on the readout) ----------
 const RIGS = {
@@ -319,16 +324,23 @@ function makeReadout(kit) {
 }
 
 // ---------- the station ----------
-export function create(ctx) {
+export async function create(ctx) {
   const { kit, group } = ctx;
   const low = ctx.quality === 'low';
   const R = ctx.rng(5005);
+  const [plD, plN, pkD, pkN, bdD, bdN, bdR, setGL, cartGL, skyPlate] = await Promise.all([
+    TXL('blue_plaster_weathered', 'diff', 1.1), TXL('blue_plaster_weathered', 'nor_gl', 1.1),
+    TXL('white_planks_clean', 'diff', 1 / 1.8), TXL('white_planks_clean', 'nor_gl', 1 / 1.8),
+    TXL('wood_floor_deck', 'diff', 1.12 / 1.8), TXL('wood_floor_deck', 'nor_gl', 1.12 / 1.8), TXL('wood_floor_deck', 'rough', 1.12 / 1.8),
+    GLL('outdoor_table_chair_set_01'), GLL('CoffeeCart_01'),
+    loadTexture('assets/hdri/belfast_sunset_puresky/belfast_sunset_puresky_2k_sky.jpg', { srgb: true, wrap: false }).catch(() => null),
+  ]);
 
   // ===== LED volume and the virtual seafront =====
   const vol = kit.makeLEDVolume({ radius: 11, arcDeg: 150, height: 7, center: [0, 0, 1], ceiling: true, ceilingHeight: 7.2, revealMode: 'fade' });
   const world = vol.world;
   const paving = texPaving(kit);
-  buildWorld(ctx, world, paving);
+  buildWorld(ctx, world, paving, { setGL, skyPlate });
   vol.spill.position.set(1.2, 2.6, -8.6); // the sunset on the wall lights the set from behind the window
   vol.spill.distance = 32; vol.spill.decay = 1.25; // softer falloff so the stage corners are not black (intensity below scaled to match near the café)
   vol.spill.distance = 20;
@@ -337,9 +349,12 @@ export function create(ctx) {
   const noise = kit.noiseTexture(256, 505, { contrast: 0.9 });
   const M = {
     paving: new THREE.MeshStandardMaterial({ map: paving, color: 0xbfb2a2, roughness: 0.82, roughnessMap: noise, metalness: 0 }),
-    boards: new THREE.MeshStandardMaterial({ map: texFloorboards(kit), roughness: 0.55, roughnessMap: noise, metalness: 0 }),
-    paint: new THREE.MeshStandardMaterial({ map: texPlaster(kit, '#5f817b', 33), roughness: 0.85, metalness: 0 }),
-    panelling: new THREE.MeshStandardMaterial({ map: texPanelling(kit), roughness: 0.6, roughnessMap: noise, metalness: 0 }),
+    boards: bdD ? new THREE.MeshStandardMaterial({ map: bdD, normalMap: bdN, roughnessMap: bdR, color: 0xb8a490, roughness: 0.9, metalness: 0 })
+      : new THREE.MeshStandardMaterial({ map: texFloorboards(kit), roughness: 0.55, roughnessMap: noise, metalness: 0 }),
+    paint: plD ? new THREE.MeshStandardMaterial({ map: plD, normalMap: plN, color: 0xc4d4d0, roughness: 0.88, metalness: 0 })
+      : new THREE.MeshStandardMaterial({ map: texPlaster(kit, '#5f817b', 33), roughness: 0.85, metalness: 0 }),
+    panelling: pkD ? new THREE.MeshStandardMaterial({ map: pkD, normalMap: pkN, color: 0xf2ece0, roughness: 0.6, roughnessMap: noise, metalness: 0 })
+      : new THREE.MeshStandardMaterial({ map: texPanelling(kit), roughness: 0.6, roughnessMap: noise, metalness: 0 }),
     trim: new THREE.MeshStandardMaterial({ color: 0xe6dfcf, roughness: 0.45, roughnessMap: noise, metalness: 0 }),
     ply: kit.mat.plywood,
     timber: new THREE.MeshStandardMaterial({ color: 0x9c7a52, roughness: 0.85, roughnessMap: noise }),
@@ -485,8 +500,12 @@ export function create(ctx) {
   bulb.position.set(LX, 1.07, LZ); group.add(bulb);
 
   // ===== terrace props on the paving at the seam (real, with virtual copies continuing beyond) =====
-  tableParts(mg, 3.4, -7.7);
-  chairParts(mg, 2.75, -7.6, Math.PI / 2);
+  if (setGL) { // real outdoor table and two chairs (scan) on the terrace at the seam
+    const o = setGL.scene; o.position.set(3.3, 0.006, -7.75); o.rotation.y = 0.35; o.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); group.add(o);
+  } else { tableParts(mg, 3.4, -7.7); chairParts(mg, 2.75, -7.6, Math.PI / 2); }
+  if (cartGL) { // a coffee cart outside the café door
+    const o = cartGL.scene; o.position.set(-3.5, 0.006, -6.9); o.rotation.y = 0.25; o.traverse((m) => { if (m.isMesh) m.castShadow = true; }); group.add(o);
+  }
   for (const [px, pz] of [[-5.6, -7.6], [6.4, -6.6]]) {
     mg.add('planter', new THREE.BoxGeometry(1.2, 0.55, 0.55).translate(px, 0.275, pz));
     for (let i = 0; i < 9; i++) mg.add('shrub', new THREE.IcosahedronGeometry(0.22 + R() * 0.12, 0), { pos: [px - 0.45 + i * 0.11, 0.62 + R() * 0.2, pz + (R() - 0.5) * 0.25] });
@@ -771,7 +790,7 @@ export function create(ctx) {
 
 // ---------- virtual world: golden-hour seafront ----------
 const skyChunk = /* glsl */`
-  uniform vec3 uSun;
+  uniform vec3 uSun; uniform sampler2D uPlate; uniform float uHasPlate, uPlateOff;
   float hsh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
   float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
     return mix(mix(hsh(i), hsh(i+vec2(1,0)), f.x), mix(hsh(i+vec2(0,1)), hsh(i+vec2(1,1)), f.x), f.y); }
@@ -791,12 +810,32 @@ const skyChunk = /* glsl */`
     cl = smoothstep(0.52, 0.78, cl) * smoothstep(0.015, 0.08, h) * smoothstep(0.6, 0.12, h);
     vec3 cc = mix(vec3(0.95, 0.42, 0.30), vec3(1.0, 0.78, 0.55), pow(g, 4.0));
     c = mix(c, cc * (0.38 + 0.5 * pow(g, 3.0)), cl * 0.85);
+    if (uHasPlate > 0.5) {
+      // photographed sunset sky (Poly Haven backplate), rotated so its sun sits where the scene's sun is
+      float u = atan(d.x, -d.z) / 6.2831853 + 0.5 + uPlateOff;
+      float v = 1.0 - (90.0 - degrees(asin(clamp(d.y, -1.0, 1.0)))) / 99.0;
+      vec3 p = texture2D(uPlate, vec2(fract(u), clamp(v, 0.002, 0.998))).rgb;
+      vec3 graded = p * vec3(1.05, 0.62, 0.42) * 0.85;
+      c = mix(c, graded, 0.7 * smoothstep(0.0, 0.04, h));
+    }
     return c;
   }`;
 
-function buildWorld(ctx, world, paving) {
+function buildWorld(ctx, world, paving, A = {}) {
   const { kit } = ctx;
   const R = ctx.rng(9191);
+  // align the photographed sun with SUN_DIR: find the brightest column near the plate's horizon
+  let plateOff = 0;
+  if (A.skyPlate && A.skyPlate.image) {
+    try {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      const g = c.getContext('2d'); g.drawImage(A.skyPlate.image, 0, 0, 256, 64);
+      const d = g.getImageData(0, 40, 256, 18).data; let best = 0, bx = 0;
+      for (let x = 0; x < 256; x++) { let s = 0; for (let y = 0; y < 18; y++) { const i = (y * 256 + x) * 4; s += d[i] * 1.2 + d[i + 1] - d[i + 2] * 0.5; } if (s > best) { best = s; bx = x; } }
+      plateOff = (bx + 0.5) / 256 - (Math.atan2(SUN_DIR.x, -SUN_DIR.z) / (Math.PI * 2) + 0.5);
+    } catch (e) { plateOff = 0; }
+  }
+  const plateU = () => ({ uPlate: { value: A.skyPlate || null }, uHasPlate: { value: A.skyPlate ? 1 : 0 }, uPlateOff: { value: plateOff } });
   world.background = new THREE.Color(0x9c5a38);
   world.fog = new THREE.Fog(0xa86a48, 80, 1300);
   world.add(new THREE.HemisphereLight(0xffc6a0, 0x40303a, 1.7));
@@ -806,7 +845,7 @@ function buildWorld(ctx, world, paving) {
   // sky dome
   const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { uSun: { value: SUN_DIR.clone() } },
+    uniforms: Object.assign({ uSun: { value: SUN_DIR.clone() } }, plateU()),
     vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: skyChunk + `varying vec3 vD;
       void main(){ vec3 d = normalize(vD); vec3 c = skyCol(d);
@@ -818,7 +857,7 @@ function buildWorld(ctx, world, paving) {
 
   // sea
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000, 1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-    uniforms: { uSun: { value: SUN_DIR.clone() }, uTime: { value: 0 } },
+    uniforms: Object.assign({ uSun: { value: SUN_DIR.clone() }, uTime: { value: 0 } }, plateU()),
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: skyChunk + `uniform float uTime; varying vec3 vW;
       void main(){
@@ -878,6 +917,17 @@ function buildWorld(ctx, world, paving) {
       planter: new THREE.MeshStandardMaterial({ color: 0x4a4f50, roughness: 0.7, metalness: 0.2 }), shrub: new THREE.MeshStandardMaterial({ color: 0x3c5a2c, roughness: 0.9, flatShading: true }),
       wood: new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.5 }) };
     const tables = [[-3.0, -14.5], [6.5, -13.5], [1.5, -18.5], [-8.5, -17.5], [11.5, -18.0], [-16, -14], [18, -12.5]];
+    if (A.setGL) {
+      const src = A.setGL.scene; src.updateMatrixWorld(true);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      src.traverse((o) => {
+        if (!o.isMesh) return;
+        const im = new THREE.InstancedMesh(o.geometry, o.material, tables.length);
+        tables.forEach(([x, z], i) => { m4.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, i * 1.3), new THREE.Vector3(1, 1, 1)).multiply(o.matrixWorld); im.setMatrixAt(i, m4); });
+        world.add(im);
+      });
+      tables.length = 0;
+    }
     for (const [x, z] of tables) {
       mg.add('marble', new THREE.CylinderGeometry(0.36, 0.36, 0.028, 24).translate(x, 0.74, z));
       mg.add('iron', new THREE.CylinderGeometry(0.03, 0.03, 0.72, 8).translate(x, 0.37, z));

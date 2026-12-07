@@ -49,6 +49,8 @@ export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
   scene.background = new THREE.Color(0x07080a);
   scene.fog = new THREE.Fog(0x07080a, 40, 140);
   const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.userData.renderer = renderer; scene.userData.pmrem = pmrem; // studio.js swaps in an HDRI environment
+  const frameHooks = scene.userData.onFrame = []; // (time) => void, deterministic per-frame updates owned by the core (studio people)
   scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
 
   const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.05, 4000);
@@ -139,6 +141,7 @@ export function createEngine(canvas, { quality = 'high', pixelRatio } = {}) {
   }
 
   function render(time) {
+    for (const f of frameHooks) f(time);
     cullLights();
     film.uniforms.uTime.value = time % 100;
     film.uniforms.uFade.value = filmFx.fade; filmFx.fade = 0; // set by the film timeline for this frame only

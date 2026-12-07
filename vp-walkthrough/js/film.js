@@ -5,7 +5,7 @@ import { START, bayX } from './studio.js';
 const v3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 
 // Camera path: a C1-continuous cubic Hermite spline over time (velocity never jumps at a key). Tangents are the mean of
-// the neighbouring segment velocities, limited to 2.5x the slower one so a slow shot next to a fast transit does not
+// the neighbouring segment velocities, limited to 3x the slower one so a slow shot next to a fast transit does not
 // bulge or overshoot; the first and last key of each run start and stop at rest.
 function hermite(p0, m0, p1, m1, u, span, out) {
   const u2 = u * u, u3 = u2 * u;
@@ -23,14 +23,14 @@ function tangents(run, field) {
     if (k === 0 || k === n - 1) { out.push(new THREE.Vector3()); continue; }
     const a = vel(run[k - 1], run[k]), b = vel(run[k], run[k + 1]);
     const m = a.clone().add(b).multiplyScalar(0.5);
-    const lim = 2.5 * Math.min(a.length(), b.length());
+    const lim = 3 * Math.min(a.length(), b.length());
     if (m.length() > lim) m.setLength(lim);
     out.push(m);
   }
   return out;
 }
 
-const INTRO = 8.5, TRANSIT = 4, OUTRO = 24;
+const INTRO = 8.5, TRANSIT = 5, OUTRO = 24;
 
 export const filmFx = { fade: 0 };
 
@@ -52,16 +52,18 @@ export function buildTimeline(metas) {
   titles.push({ t: 0.3, d: 4.4, number: 0, title: 'The Sustainable Set', subtitle: 'A walkthrough of a virtual production studio' });
   t = INTRO;
 
-  // time-share a transit so the camera moves at an even speed: [from, ...via, to] -> times between t0 and t1
+  // time-share a transit so the camera moves and turns at an even rate: [from, ...via, to] ({pos, look}) -> times
+  // between t0 and t1. Each leg costs its length plus 7 m per radian of turn, so a big swing is not crammed into a short hop.
   const pace = (pts, t0, t1) => {
     const d = []; let tot = 0;
-    for (let k = 1; k < pts.length; k++) { const x = pts[k].distanceTo(pts[k - 1]); d.push(x); tot += x; }
+    const dir = (q) => q.look.clone().sub(q.pos).setY(0).normalize();
+    for (let k = 1; k < pts.length; k++) { const x = pts[k].pos.distanceTo(pts[k - 1].pos) + 7 * dir(pts[k]).angleTo(dir(pts[k - 1])); d.push(x); tot += x; }
     let acc = 0; const out = [];
     for (let k = 1; k < pts.length - 1; k++) { acc += d[k - 1]; out.push(t0 + (t1 - t0) * acc / tot); }
     return out;
   };
 
-  let prevEnd = { pos: keys[keys.length - 1].pos };
+  let prevEnd = keys[keys.length - 1];
   metas.forEach((meta, i) => {
     const o = new THREE.Vector3(bayX(i), 0, 0);
     const f = meta.film || {};
@@ -72,10 +74,10 @@ export function buildTimeline(metas) {
     const via = [];
     if (i > 0) {
       const p = bayX(i - 1);
-      via.push({ pos: new THREE.Vector3(p + 3.0, 2.15, 11.2), look: new THREE.Vector3(p + 16, 2.3, 9.5) }); // clears props at the bay front
+      via.push({ pos: new THREE.Vector3(p + 3.0, 2.15, 11.2), look: new THREE.Vector3(p + 14, 2.3, 1.5) }); // clears props at the bay front
     }
-    via.push({ pos: new THREE.Vector3(o.x - 4.2, 1.8, 11.8), look: new THREE.Vector3(o.x + 0.5, 2.4, -2) });
-    const times = pace([prevEnd.pos, ...via.map((x) => x.pos), first], t, t + TRANSIT);
+    via.push({ pos: new THREE.Vector3(o.x - 4.2, 1.8, 11.8), look: new THREE.Vector3(o.x + 1.5, 2.4, -4) });
+    const times = pace([prevEnd, ...via, { pos: first, look: v3(shots[0].look).add(o) }], t, t + TRANSIT);
     via.forEach((x, k) => keys.push({ t: times[k], pos: x.pos, look: x.look }));
     t += TRANSIT;
     const start = t;
@@ -85,7 +87,7 @@ export function buildTimeline(metas) {
     titles.push({ t: start - 1.4, d: 3.6, number: meta.number, title: meta.title, subtitle: meta.subtitle });
     segments.push({ index: i, start, end: start + dur, reveal: f.reveal || [{ t: 0, v: 0 }, { t: 6, v: 1 }] });
     t += dur;
-    prevEnd = { pos: v3(shots[shots.length - 1].pos).add(o) };
+    prevEnd = { pos: v3(shots[shots.length - 1].pos).add(o), look: v3(shots[shots.length - 1].look).add(o) };
   });
 
   // outro, one continuous move (no cut): back out of the last stage, crane up over its opening to see the whole lit
@@ -97,7 +99,7 @@ export function buildTimeline(metas) {
     [14.0, [last + 6.5, 6.8, 15.2], [last - 2.0, 1.8, -3]],
     [17.4, [last + 8.0, 5.0, 14.4], [last + 10, 3.0, -6]],
     [20.4, [last + 8.0, 3.6, 13.4], [last + 24, 3.8, 6]],
-    [OUTRO, [last + 9.0, 3.2, 12.9], [last + 22, 4.3, 12.5]],
+    [OUTRO, [last + 13.2, 3.1, 12.9], [last + 22, 4.2, 12.5]],
   ];
   outro.forEach(([dt, p, l]) => keys.push({ t: t + dt, pos: v3(p), look: v3(l) }));
   captions.push({ t: t + 3.4, d: 6.0, text: 'No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.' });
@@ -109,7 +111,10 @@ export function buildTimeline(metas) {
   const runs = [];
   keys.forEach((k, n) => { if (n === 0 || k.cut) runs.push([]); runs[runs.length - 1].push(k); });
 
-  const tans = runs.map((r) => ({ pos: tangents(r, 'pos'), look: tangents(r, 'look') }));
+  // aim is splined as a view direction (unit length x 10 m), not as a look-at point, so the camera turns at an even rate
+  // however near or far each key's target is
+  keys.forEach((k) => { k.dir = k.look.clone().sub(k.pos).normalize().multiplyScalar(10); });
+  const tans = runs.map((r) => ({ pos: tangents(r, 'pos'), dir: tangents(r, 'dir') }));
   const pos = new THREE.Vector3(), look = new THREE.Vector3();
   function camAt(time) {
     time = Math.min(Math.max(time, 0), duration);
@@ -122,7 +127,8 @@ export function buildTimeline(metas) {
     const span = Math.max(1e-4, c.t - b.t);
     const u = Math.min(1, Math.max(0, (time - b.t) / span));
     hermite(b.pos, tg.pos[k], c.pos, tg.pos[Math.min(n - 1, k + 1)], u, span, pos);
-    hermite(b.look, tg.look[k], c.look, tg.look[Math.min(n - 1, k + 1)], u, span, look);
+    hermite(b.dir, tg.dir[k], c.dir, tg.dir[Math.min(n - 1, k + 1)], u, span, look);
+    look.setLength(10).add(pos);
     filmFx.fade = fadeAt(time);
     return { pos, look };
   }

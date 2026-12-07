@@ -375,7 +375,8 @@ body.render .titlecard, body.render .titlecard .tc-sticks { animation: none; }
   .slate-board { padding: 14px 14px 16px; gap: 13px; }
   .slate-row > span { font-size: 13px; padding: 5px 7px; }
   .topbar > * { padding: 0 8px; }
-  .tb-name, .tc { display: none !important; }
+  .tb-name, .tc, .slug { display: none !important; }
+  .score { flex: 1; justify-content: flex-end; }
   .topbar { font-size: 14px; letter-spacing: .05em; }
   .stations { top: calc(var(--top-h) + var(--safe-t)); bottom: auto; left: 0; right: 0; max-width: none; width: auto; border-width: 0 0 1px; }
   .stations button { padding: 6px 10px 8px; }
@@ -396,6 +397,9 @@ body.render .titlecard, body.render .titlecard .tc-sticks { animation: none; }
   .spot-banner { left: 50%; max-width: calc(100% - 20px); font-size: 15px; }
   .toast { left: 50%; bottom: calc(var(--sheet-h, 160px) + 12px); max-width: calc(100% - 24px); }
   .pad { bottom: calc(var(--sheet-h, 160px) + 10px); }
+}
+@media (max-width: 760px) and (pointer: coarse) {
+  .toast { bottom: calc(var(--sheet-h, 160px) + 118px); }
   .cv-note { bottom: calc(var(--sheet-h, 160px) + 10px); right: 10px; max-width: none; }
   .cv-osd { top: calc(var(--top-h) + var(--safe-t) + 60px); }
   .cv-frame::before { left: 3%; right: 3%; }

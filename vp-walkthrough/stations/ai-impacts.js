@@ -755,7 +755,7 @@ export async function create(ctx) {
         dip = 1 - 0.82 * (1 - smooth(0, DIP, Math.abs(now - walkSwitchAt)));
         refreshLedger(values, sel.studio, sel.dc);
       }
-      if (state.active || state.mode === 'walk') showLoc(loc);
+      showLoc(loc); // film: a pure function of localTime, whether or not this bay is the active one
       vol.setReveal(state.reveal * dip);
       vol.update(state);
       // gentle motion in each place: a slow dolly down the aisle, drifting plumes, a turning globe

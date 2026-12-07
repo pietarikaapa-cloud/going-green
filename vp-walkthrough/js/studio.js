@@ -1,6 +1,8 @@
 // The studio hall: lobby, corridor and five bay shells.
 import * as THREE from 'three';
 import { mat, canvasTexture, rng } from './kit.js';
+import { loadPBR, loadTexture, loadHDR } from './assets.js';
+import { people as makePeople } from './people.js';
 
 export const BAY_SPACING = 30;
 export const bayX = (i) => (i - 2) * BAY_SPACING;
@@ -32,7 +34,7 @@ function signTexture(meta) {
   });
 }
 
-export function buildStudio(scene, metas) {
+export async function buildStudio(scene, metas) {
   const root = new THREE.Group();
   scene.add(root);
   const W = HALL.maxX - HALL.minX, cx = (HALL.maxX + HALL.minX) / 2;
@@ -173,6 +175,7 @@ export function buildStudio(scene, metas) {
     root.add(c);
   }
 
+  await dressStudio(scene, root, { floor, wallMat, W, cx });
   return { root, bays, lights: { hemi, key } };
 }
 
@@ -204,4 +207,100 @@ export function bayAt(p, bays) {
   if (p.z > HALL.corridorZ - 0.5) return null;
   for (const b of bays) if (Math.abs(p.x - b.origin.x) < 13.5) return b;
   return null;
+}
+
+// ------------------------------------------------------------------ photoreal dressing (agent A)
+// Real CC0 PBR textures (Poly Haven / ambientCG, see assets/CREDITS.md), an HDRI for reflections, lobby lighting
+// and crew walking the corridor. Awaited by buildStudio, so it is all in place before window.__ready.
+const TX = 'assets/textures/';
+async function dressStudio(scene, root, { floor, wallMat, W, cx }) {
+  const D = HALL.maxZ - HALL.minZ;
+  const [floorMat, wall, drape, metal, alu, rubber, hdr] = await Promise.all([
+    loadPBR(TX + 'concrete_floor_worn_001', { files: { map: 'concrete_floor_worn_001_diff_2k.jpg', normalMap: 'concrete_floor_worn_001_nor_gl_2k.jpg', roughnessMap: 'concrete_floor_worn_001_rough_2k.jpg' }, repeat: [W / 5, D / 5] }),
+    loadPBR(TX + 'plastered_wall_04', { files: { map: 'plastered_wall_04_diff_1k.jpg', normalMap: 'plastered_wall_04_nor_gl_1k.jpg', roughnessMap: 'plastered_wall_04_rough_1k.jpg' }, repeat: [W / 6, 2] }),
+    loadPBR(TX + 'Fabric030', { files: { map: 'Fabric030_1K-JPG_Color.jpg', normalMap: 'Fabric030_1K-JPG_NormalGL.jpg', roughnessMap: 'Fabric030_1K-JPG_Roughness.jpg' }, repeat: [12, 6] }),
+    loadPBR(TX + 'Metal027', { files: { map: 'Metal027_1K-JPG_Color.jpg', normalMap: 'Metal027_1K-JPG_NormalGL.jpg', roughnessMap: 'Metal027_1K-JPG_Roughness.jpg' } }),
+    loadPBR(TX + 'Metal009', { files: { map: 'Metal009_1K-JPG_Color.jpg', normalMap: 'Metal009_1K-JPG_NormalGL.jpg', roughnessMap: 'Metal009_1K-JPG_Roughness.jpg' } }),
+    loadPBR(TX + 'Rubber004', { files: { map: 'Rubber004_1K-JPG_Color.jpg', normalMap: 'Rubber004_1K-JPG_NormalGL.jpg', roughnessMap: 'Rubber004_1K-JPG_Roughness.jpg' }, repeat: [3, 3] }),
+    loadHDR('assets/hdri/empty_warehouse_01_1k.hdr').catch(() => null),
+  ]);
+
+  // HDRI reflections/IBL instead of the synthetic RoomEnvironment
+  const pm = scene.userData.pmrem;
+  if (hdr && pm) scene.environment = pm.fromEquirectangular(hdr).texture;
+
+  // polished, sealed studio concrete: low roughness so practicals and LED walls reflect in it
+  floorMat.color.set(0x6e7073); floorMat.roughness = 0.62; floorMat.normalScale.set(0.6, 0.6); floorMat.envMapIntensity = 0.55;
+  floor.material = floorMat;
+  // matt dark painted plaster on the hall walls
+  for (const k of ['map', 'normalMap', 'roughnessMap']) wallMat[k] = wall[k];
+  wallMat.color.set(0x34363a); wallMat.roughness = 1; wallMat.needsUpdate = true;
+  // shared kit materials get real surfaces (props in every station use them)
+  const upgrade = (m, src, color, extra = {}) => {
+    for (const k of ['map', 'normalMap', 'roughnessMap']) m[k] = src[k];
+    if (color !== undefined) m.color.set(color);
+    Object.assign(m, extra); m.needsUpdate = true;
+  };
+  upgrade(mat.blackDrape, drape, 0x1c1c1f, { roughness: 1 });
+  mat.blackDrape.normalScale.set(1.4, 1.4);
+  upgrade(mat.darkMetal, metal, 0x9a9aa2, { roughness: 1, metalness: 0.55 });
+  upgrade(mat.aluminium, alu, 0xd8dade, { roughness: 1, metalness: 0.95 });
+  upgrade(mat.rubber, rubber, 0x8a8a8a, { roughness: 1 });
+
+  // ---- lobby: the intro is filmed here, so light it like a real reception area
+  const lobbyKey = new THREE.PointLight(0xffe2c4, 90, 26, 1.4); lobbyKey.position.set(-86, 8.5, 6); root.add(lobbyKey);
+  const lobbyFill = new THREE.PointLight(0xdfe8ff, 45, 24, 1.4); lobbyFill.position.set(-78, 7, 13); root.add(lobbyFill);
+  // recessed ceiling troffers (emissive; bloom does the glow) and their pools on the floor
+  const trofMat = new THREE.MeshBasicMaterial({ color: 0xfff3e2 });
+  trofMat.color.multiplyScalar(2.2);
+  for (const [x, z] of [[-90, 2], [-86, 2], [-82, 2], [-90, 8], [-86, 8], [-82, 8], [-90, 14], [-86, 14], [-82, 14], [-78, 11], [-78, 15]]) {
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), trofMat); t.rotation.x = Math.PI / 2; t.position.set(x, HALL.height - 0.02, z); root.add(t);
+  }
+  // soft light pools under the troffers: cheap fake volumetric shafts (additive cones)
+  const shaftTex = canvasTexture(64, 256, (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,240,220,0.5)'); g.addColorStop(1, 'rgba(255,240,220,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const s = c.createLinearGradient(0, 0, w, 0); s.addColorStop(0, 'rgba(0,0,0,1)'); s.addColorStop(0.5, 'rgba(0,0,0,0)'); s.addColorStop(1, 'rgba(0,0,0,1)');
+    c.globalCompositeOperation = 'destination-out'; c.fillStyle = s; c.fillRect(0, 0, w, h);
+  });
+  const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  for (const [x, z] of [[-86, 8], [-82, 14], [-90, 14]]) {
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.6, 11.5, 24, 1, true), shaftMat);
+    cone.position.set(x, HALL.height / 2 - 0.2, z); root.add(cone);
+  }
+  // contact shadow under the road cases and drapes: dark soft blobs on the floor (cheap AO)
+  const aoTex = canvasTexture(128, 128, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+  });
+  const aoMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  root.traverse((o) => {
+    if (o.isMesh && o.geometry.type === 'BoxGeometry' && o.position.y > 0.3 && o.position.y < 0.5 && o.position.z > 15) {
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.3), aoMat); b.rotation.x = -Math.PI / 2; b.position.set(o.position.x, 0.006, o.position.z); root.add(b);
+    }
+  });
+
+  // ---- crew: a receptionist, a runner and an operator walking the corridor (deterministic in time)
+  const crew = await makePeople([
+    { model: 'woman_crew', clip: 'idle', pos: [-80.5, 0, 1.2], rotY: 0.35, timeOffset: 0.7 },
+    { model: 'man_crew', clip: 'walk' },
+    { model: 'man_casual', clip: 'walk' },
+    { model: 'man_old', clip: 'idle', pos: [-72.5, 0, 15.6], rotY: -2.3, timeOffset: 1.9 },
+  ]);
+  crew.forEach((p) => root.add(p.root));
+  const [, w1, w2] = crew;
+  const X0 = HALL.minX + 3, X1 = HALL.maxX - 3, L = X1 - X0;
+  const SPEED = 1.25, STRIDE = 1.33; // m/s; metres per walk cycle (matches the mocap so feet do not slide)
+  const walkAt = (p, t, z, dir, off) => {
+    const d = ((t * SPEED + off) % (2 * L) + 2 * L) % (2 * L);
+    const fwd = d < L; const x = dir > 0 === fwd ? X0 + (d % L) : X1 - (d % L);
+    p.root.position.set(x, 0, z);
+    p.root.rotation.y = (dir > 0 === fwd) ? Math.PI / 2 : -Math.PI / 2;
+    p.update((t * SPEED + off) / STRIDE * 1.033);
+  };
+  (scene.userData.onFrame || []).push((t) => {
+    walkAt(w1, t, 13.9, 1, 4);         // walks into shot from the lobby during the intro
+    walkAt(w2, t, 11.2, -1, 37);
+    crew[0].update(t); crew[3].update(t);
+  });
 }

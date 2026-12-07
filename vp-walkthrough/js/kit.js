@@ -1,6 +1,7 @@
 // Shared building blocks for the studio and the stations.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { person, people, makeCrowd, MODELS as PEOPLE_MODELS } from './people.js';
 
 export function rng(seed = 1) {
   // mulberry32
@@ -392,5 +393,8 @@ export function makeKit(ctx) {
     makeLEDVolume: (opts) => makeLEDVolume(ctx, opts),
     makeCinemaCamera, makeLightPanel, makeFresnel, makeTrackingCeiling,
     canvasTexture, noiseTexture, label, mat, ease, smooth, lerp, clamp01, rng,
+    // people (async): realistic rigged humans and an impostor crowd, see js/people.js
+    person, people, peopleModels: PEOPLE_MODELS,
+    makeCrowd: (opts) => makeCrowd(ctx.renderer, opts),
   };
 }
