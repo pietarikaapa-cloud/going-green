@@ -40,6 +40,7 @@ Textures (CC0, recompressed JPG):
 - Metal027 (512) — https://ambientcg.com/view?id=Metal027 — black powder-coated metal: stands, frames, truss (ambientCG, CC0)
 - Metal009 (512) — https://ambientcg.com/view?id=Metal009 — brushed aluminium (ambientCG, CC0)
 - Rubber004 (512) — https://ambientcg.com/view?id=Rubber004 — rubber: cables, wheels, kicks (ambientCG, CC0)
+- textures/lobby/lobby_screen.jpg (1536x640 crop, 235 KB) — https://polyhaven.com/a/stierberg_sunrise (tonemapped preview of the HDRI) — lobby LED screen photo (Poly Haven, CC0)
 HDRI:
 - hdri/empty_warehouse_01_1k.hdr — https://polyhaven.com/a/empty_warehouse_01 — studio reflections / IBL (Poly Haven, CC0)
 People:

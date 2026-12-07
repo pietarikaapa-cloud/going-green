@@ -147,13 +147,16 @@ const ledFrag = /* glsl */`
     vec3 V = normalize(uCam - vPosW);
     float fres = pow(1.0 - max(dot(V, vNormalW), 0.0), 3.0);
     vec3 offc = vec3(0.010, 0.011, 0.013) + vec3(0.035) * fres + vec3(0.006) * h;
+    // LED ceiling (faces down): seen from below it is satin black modules with a faint sheen and clear seams
+    float isCeil = step(0.5, -vNormalW.y);
+    offc = mix(offc, vec3(0.030, 0.032, 0.036) + vec3(0.05) * fres + vec3(0.014) * h + vec3(0.02) * smoothstep(0.6, 1.0, abs(dot(V, vec3(0.0, -1.0, 0.0)))), isCeil);
     // sub-pixel grid becomes visible when close
     float dist = length(uCam - vPosW);
     vec2 px = fract(vPanel / 0.0026);
     float grid = mix(1.0, 0.82 + 0.18 * step(0.25, px.x) * step(0.25, px.y), smoothstep(3.0, 0.8, dist));
     vec3 col = mix(offc, img * uBright * grid, on);
     // module seams: obvious when the wall is dark or you stand close, nearly invisible from the camera position
-    float seamVis = mix(0.55, mix(0.9, 0.985, smoothstep(2.0, 9.0, dist)), on);
+    float seamVis = mix(mix(0.55, 0.3, isCeil), mix(0.9, 0.985, smoothstep(2.0, 9.0, dist)), on);
     col *= mix(seamVis, 1.0, seam);
     gl_FragColor = vec4(col, 1.0);
   }`;
@@ -182,7 +185,9 @@ function arcWallGeometry(radius, arcDeg, height, segX = 96, segY = 8) {
 function ceilingGeometry(radius, arcDeg, seg = 48) {
   // a fan covering the arc, slightly inset
   const g = new THREE.BufferGeometry();
-  const pos = [0, 0, 0], nor = [0, -1, 0], panel = [0, 0], idx = [];
+  // apex pulled back behind the volume centre, so the ceiling's front edge sits further upstage (less of it in frame)
+  const az = -radius * 0.3;
+  const pos = [0, 0, az], nor = [0, -1, 0], panel = [40, az + 40], idx = [];
   const a0 = -arcDeg / 2 * Math.PI / 180, a1 = arcDeg / 2 * Math.PI / 180;
   for (let i = 0; i <= seg; i++) {
     const a = lerp(a0, a1, i / seg), x = Math.sin(a) * radius, z = -Math.cos(a) * radius;
@@ -210,14 +215,39 @@ export function makeLEDVolume(ctx, opts = {}) {
       uTime: { value: 0 }, uBright: { value: 1 }, uHasWorld: { value: 0 }, uCam: { value: new THREE.Vector3() },
     },
   });
-  const wall = new THREE.Mesh(arcWallGeometry(o.radius, o.arcDeg, o.height), material);
+  // with a ceiling the wall runs right up to it, so there is no dark gap between wall top and ceiling edge
+  const wallH = o.ceiling ? Math.max(o.height, o.ceilingHeight) : o.height;
+  const wall = new THREE.Mesh(arcWallGeometry(o.radius, o.arcDeg, wallH), material);
   wall.position.y = 0.0;
   group.add(wall);
   const meshes = [wall];
   if (o.ceiling) {
-    const ceil = new THREE.Mesh(ceilingGeometry(o.radius * 0.92, o.arcDeg * 0.95), material);
+    const ceil = new THREE.Mesh(ceilingGeometry(o.radius * 1.004, o.arcDeg), material);
     ceil.position.y = o.ceilingHeight;
     group.add(ceil); meshes.push(ceil);
+    // ceiling hardware: a box truss (two chords + struts) along the open edges, a rim along the arc and chain hoists
+    const R = o.radius * 1.004, A = o.arcDeg * Math.PI / 360, az = -R * 0.3, H = o.ceilingHeight;
+    const ends = [[-Math.sin(A) * R, -Math.cos(A) * R], [Math.sin(A) * R, -Math.cos(A) * R]];
+    const tm = mat.darkMetal;
+    for (const [ex, ez] of ends) {
+      const dx = ex, dz = ez - az, L = Math.hypot(dx, dz), ang = Math.atan2(dx, dz);
+      for (const [y, w] of [[H + 0.06, 0.32], [H + 0.52, 0.22]]) {
+        const ch = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, L), tm);
+        ch.position.set(dx / 2, y, az + dz / 2); ch.rotation.y = ang; group.add(ch);
+      }
+      const n = Math.max(2, Math.round(L / 1.1));
+      for (let k = 0; k <= n; k++) {
+        const f = k / n;
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.46, 0.05), tm);
+        st.position.set(dx * f, H + 0.29, az + dz * f); group.add(st);
+      }
+      // chain hoist up to the grid
+      const hx = dx * 0.55, hz = az + dz * 0.55;
+      const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.2, 5), mat.aluminium); chain.position.set(hx, H + 2.2, hz); group.add(chain);
+      const motor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.24), tm); motor.position.set(hx, H + 3.9, hz); group.add(motor);
+    }
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(o.radius + 0.12, 0.07, 6, 48, 2 * A), tm);
+    rim.rotation.set(-Math.PI / 2, 0, Math.PI / 2 - A); rim.position.y = H + 0.1; group.add(rim);
   }
   // back structure: steel frame behind the panels + top rail
   const frameMat = mat.darkMetal;
@@ -231,7 +261,7 @@ export function makeLEDVolume(ctx, opts = {}) {
   }
   const rail = new THREE.Mesh(new THREE.TorusGeometry(o.radius + 0.2, 0.08, 6, 64, o.arcDeg * Math.PI / 180), frameMat);
   rail.rotation.set(-Math.PI / 2, 0, Math.PI / 2 - o.arcDeg / 2 * Math.PI / 180);
-  rail.position.y = o.height + 0.05;
+  rail.position.y = wallH + 0.05;
   group.add(rail);
   // floor edge: black rubber kick at the base of the wall
   const kick = new THREE.Mesh(arcWallGeometry(o.radius - 0.02, o.arcDeg, 0.12, 48, 1), mat.rubber);
@@ -376,10 +406,10 @@ export function makeTrackingCeiling(width = 20, depth = 14, height = 8.6) {
 export function label(text, { size = 0.5, color = '#f2f2ee', bg = 'rgba(12,14,16,0.85)' } = {}) {
   const pad = 24, fs = 64;
   const c = document.createElement('canvas'); const x = c.getContext('2d');
-  x.font = `600 ${fs}px "Schibsted Grotesk", Arial, sans-serif`;
+  x.font = `600 ${fs}px "Barlow Condensed", Arial, sans-serif`;
   const w = Math.ceil(x.measureText(text).width) + pad * 2, h = fs + pad * 2;
   c.width = w; c.height = h;
-  x.font = `600 ${fs}px "Schibsted Grotesk", Arial, sans-serif`;
+  x.font = `600 ${fs}px "Barlow Condensed", Arial, sans-serif`;
   x.fillStyle = bg; x.fillRect(0, 0, w, h);
   x.fillStyle = color; x.textBaseline = 'middle'; x.fillText(text, pad, h / 2 + 2);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;

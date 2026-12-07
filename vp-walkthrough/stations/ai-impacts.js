@@ -397,6 +397,12 @@ export async function create(ctx) {
   const desk = new THREE.Group(); desk.position.set(-6.4, 0, 3.3); desk.rotation.y = 0.35; group.add(desk);
   const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 0.85), kit.mat.darkMetal); top.position.y = 0.76; desk.add(top);
   for (const sx of [-1.2, 1.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.76, 0.75), kit.mat.darkMetal); l.position.set(sx, 0.38, 0); desk.add(l); }
+  // two crew at the brain bar (desk-local): one checking the wall past the monitors, one turned to talk to them
+  const crew = await kit.people([
+    { model: 'man_crew', clip: 'idle', pos: [-0.1, 0, -1.25], rotY: Math.PI + 0.5, timeOffset: 0.3 },
+    { model: 'woman_crew', clip: 'idle', pos: [0.85, 0, -1.05], rotY: -0.9, timeOffset: 1.9 },
+  ]);
+  for (const c of crew) desk.add(c.root);
   const aiScreens = []; // AI-generated content on stage (for the UI's AI layer switch)
   const queueTex = canvasTex(640, 360, (c, w, h) => {
     c.fillStyle = '#07090b'; c.fillRect(0, 0, w, h);
@@ -897,6 +903,7 @@ export async function create(ctx) {
   return {
     update(state) {
       uTime.value = state.time;
+      crew.update(state.time);
       let dip = 1, loc;
       if (state.mode === 'film') {
         const t = state.localTime;

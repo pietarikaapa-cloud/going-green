@@ -857,6 +857,30 @@ export async function create(ctx) {
     mkSlider('Wind', 'wind', 'calm', 'gale');
   }
 
+  // people: two pedestrians on the virtual pavements (vol.world) and an actor on the real pavement by the lamp
+  const STRIDE = 1.35, CYC = 1.03; // walk clip: ~1.35 m per 1.03 s cycle -> clip time from distance, so feet don't slide
+  const walkers = await kit.people([
+    { model: 'woman_casual', clip: 'walk', castShadow: false, tint: 0x6a4a4a },
+    { model: 'man_coat', clip: 'walk', castShadow: false, tint: 0x484c58 },
+  ]);
+  // paths on the virtual street (bay-local x, z); one comes down the left pavement, crosses and walks away up the right
+  const walkPaths = [
+    { pts: [[-4.9, -30], [-4.9, -17.5], [4.85, -14.8], [4.85, -64]], v: 1.08, off: 0 }, // crosses ~12-22 s into the shot
+    { pts: [[4.85, -13.6], [4.85, -64]], v: 0.9, off: 3 },
+  ].map((w) => { let L = 0; const segs = []; for (let k = 1; k < w.pts.length; k++) { const [ax, az] = w.pts[k - 1], [bx, bz] = w.pts[k], l = Math.hypot(bx - ax, bz - az); segs.push({ ax, az, dx: (bx - ax) / l, dz: (bz - az) / l, l, s0: L }); L += l; } return { ...w, segs, L }; });
+  for (const w of walkers) world.add(w.root);
+  const placeWalkers = (lt) => walkers.forEach((w, i) => {
+    const p = walkPaths[i], d = (lt * p.v + p.off) % p.L; // no wrap inside the 32 s film shot
+    const sg = p.segs.find((q) => d <= q.s0 + q.l) || p.segs[p.segs.length - 1], u = d - sg.s0;
+    const x = sg.ax + sg.dx * u; w.root.position.set(x, Math.abs(x) > ROAD + KERB ? G + KH : G, sg.az + sg.dz * u);
+    w.root.rotation.y = Math.atan2(sg.dx, sg.dz);
+    w.update(d / STRIDE * CYC);
+  });
+  const actors = await kit.people([
+    { model: 'woman_coat', clip: 'idle', pos: [4.95, G + KH, -1.7], rotY: -0.75, tint: 0x5a3038, timeOffset: 2.1 },
+  ]);
+  for (const a of actors) group.add(a.root);
+
   const camLocal = new THREE.Vector3();
   return {
     update(state) {
@@ -872,6 +896,9 @@ export async function create(ctx) {
       world.fog.density = fogD;
       sky.material.uniforms.uTime.value = t;
       placeTraffic(state.localTime || 0);
+      placeWalkers(state.localTime || 0);
+      for (const a of actors) a.root.visible = rv > 0.6;
+      actors.update(t);
       for (const s of [snowV, snowP]) {
         const u = s.material.uniforms;
         u.uTime.value = t; u.uWind.value = windMs; u.uDensity.value = dens;

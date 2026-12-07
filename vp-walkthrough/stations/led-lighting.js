@@ -483,6 +483,12 @@ export async function create(ctx) {
   tableParts(mg, TX, TZ);
   chairParts(mg, TX - 0.72, TZ + 0.05, Math.PI / 2 + 0.25);
   chairParts(mg, TX + 0.74, TZ - 0.08, -Math.PI / 2 - 0.15);
+  // two actors at the café table between takes (standing either side of it, turned to each other)
+  const actors = await kit.people([
+    { model: 'woman_casual', clip: 'idle', pos: [TX - 1.2, 0, TZ + 0.35], rotY: 1.25, timeOffset: 0.9 },
+    { model: 'man_coat', clip: 'idle', pos: [TX + 1.22, 0, TZ + 0.25], rotY: -1.3, tint: 0x6b5a48, timeOffset: 2.6 },
+  ]);
+  for (const a of actors) group.add(a.root);
   // tableware
   for (const [cx, cz] of [[TX - 0.17, TZ + 0.1], [TX + 0.2, TZ - 0.06]]) {
     mg.add('ceramic', new THREE.CylinderGeometry(0.075, 0.06, 0.012, 24).translate(cx, 0.761, cz));
@@ -730,6 +736,7 @@ export async function create(ctx) {
     update(state) {
       const { time, mode } = state;
       vol.setReveal(state.reveal);
+      actors.update(time);
       let rigMix, run, batOn, gridOn, vals, rigKey, srcKey;
       if (mode === 'film') {
         const lt = state.localTime;

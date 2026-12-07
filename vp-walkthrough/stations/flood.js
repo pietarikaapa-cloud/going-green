@@ -880,6 +880,13 @@ export async function create(ctx) {
     boxes.push([...toW(-1.6, 0.65), 0.05, 0.05, r], [...toW(1.6, 0.65), 0.05, 0.05, r], [...toW(-2.2, 0.4), 0.05, 0.05, r]);
   }
 
+  // an actor in a raincoat waiting under the bus shelter (shelter-local (0.5, 0.15), facing out of it)
+  const actors = await kit.people([
+    { model: 'man_casual', clip: 'idle', pos: [5.3 + Math.cos(shelter.rotation.y) * 0.5 + Math.sin(shelter.rotation.y) * 0.15, 0, -4.9 - Math.sin(shelter.rotation.y) * 0.5 + Math.cos(shelter.rotation.y) * 0.15],
+      rotY: -0.7, tint: 0x3d4a3a, timeOffset: 0.4 },
+  ]);
+  for (const a of actors) group.add(a.root);
+
   // --- bench (cast-iron ends, timber slats)
   const bench = new THREE.Group();
   {
@@ -1071,6 +1078,7 @@ export async function create(ctx) {
       let L = f < 0.25 ? -2.4 + 2.4 * (f / 0.25) : 1.12 * ((f - 0.25) / 0.75);
       if (walk && ui.level !== null) L = ui.level > 0.005 ? ui.level : -1.0;
       vol.setReveal(worldV);
+      actors.update(t);
 
       const lt = lightning(t, storm, !walk, state.localTime);
       const fl = lt.f * worldV;

@@ -24,12 +24,12 @@ function signTexture(meta) {
   return canvasTexture(1024, 256, (c, w, h) => {
     c.fillStyle = '#0d0f11'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#f3c63f'; c.fillRect(0, 0, 14, h);
-    c.fillStyle = '#f3c63f'; c.font = '700 150px "Schibsted Grotesk", Arial, sans-serif';
+    c.fillStyle = '#f3c63f'; c.font = '700 150px "Barlow Condensed", Arial, sans-serif';
     c.textBaseline = 'middle';
     c.fillText(String(meta.number).padStart(2, '0'), 48, h / 2 + 6);
-    c.fillStyle = '#f1f1ec'; c.font = '700 64px "Schibsted Grotesk", Arial, sans-serif';
+    c.fillStyle = '#f1f1ec'; c.font = '700 64px "Barlow Condensed", Arial, sans-serif';
     c.fillText(meta.title, 290, h / 2 - 30);
-    c.fillStyle = '#9aa29d'; c.font = '400 38px "IBM Plex Mono", monospace';
+    c.fillStyle = '#9aa29d'; c.font = '400 38px "Barlow Condensed", monospace';
     c.fillText(('STAGE ' + meta.number + ' · ' + (meta.subtitle || '')).slice(0, 46), 292, h / 2 + 44);
   });
 }
@@ -111,8 +111,8 @@ export async function buildStudio(scene, metas) {
     // name band
     c.fillStyle = 'rgba(8,10,12,.78)'; c.fillRect(0, h * 0.78, w, h * 0.22);
     c.fillStyle = '#f3c63f'; c.fillRect(0, h * 0.78, 12, h * 0.22);
-    c.fillStyle = '#f3c63f'; c.font = '700 34px "IBM Plex Mono", monospace'; c.fillText('STUDIO 5 · VIRTUAL PRODUCTION', 44, h * 0.85);
-    c.fillStyle = '#f1f1ec'; c.font = '800 66px "Schibsted Grotesk", Arial, sans-serif'; c.fillText('The Sustainable Set', 40, h * 0.955);
+    c.fillStyle = '#f3c63f'; c.font = '700 34px "Barlow Condensed", monospace'; c.fillText('STUDIO 5 · VIRTUAL PRODUCTION', 44, h * 0.85);
+    c.fillStyle = '#f1f1ec'; c.font = '800 66px "Barlow Condensed", Arial, sans-serif'; c.fillText('The Sustainable Set', 40, h * 0.955);
   });
   const lobbySign = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 5.5), new THREE.MeshBasicMaterial({ map: lobbyTex, toneMapped: false, color: 0xd8d8d8 }));
   lobbySign.position.set(-85.5, 4.6, -4.04);
@@ -140,8 +140,11 @@ export async function buildStudio(scene, metas) {
     sign.position.set(0, 10.4, 9.3); shell.add(sign);
     // practical LED strips on the drape edges at the bay opening: rhythm and scale along the dark corridor
     for (const s of [-1, 1]) {
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.07, 8.6, 0.07), edgeMat);
+      if (i === metas.length - 1 && s > 0) continue; // the last one would stand in front of the exit in the closing shot
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 8.6, 0.05), edgeMat);
       strip.position.set(s * 13.76, 4.6, 8.85); shell.add(strip);
+      const chan = new THREE.Mesh(new THREE.BoxGeometry(0.11, 8.7, 0.09), mat.darkMetal); // aluminium channel behind the strip
+      chan.position.set(s * 13.8, 4.6, 8.82); shell.add(chan);
     }
     // floor mark where the visitor stands
     const mark = new THREE.Group();
@@ -158,13 +161,32 @@ export async function buildStudio(scene, metas) {
   const exitSign = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshBasicMaterial({
     map: canvasTexture(1024, 256, (c, w, h) => {
       c.fillStyle = '#0d0f11'; c.fillRect(0, 0, w, h);
-      c.fillStyle = '#f3c63f'; c.font = '700 44px "IBM Plex Mono", monospace'; c.fillText('NEXT →', 40, 80);
-      c.fillStyle = '#f1f1ec'; c.font = '700 74px "Schibsted Grotesk", Arial, sans-serif'; c.fillText('Footprint calculator', 40, 190);
+      c.fillStyle = '#f3c63f'; c.font = '700 44px "Barlow Condensed", monospace'; c.fillText('NEXT →', 40, 80);
+      c.fillStyle = '#f1f1ec'; c.font = '700 74px "Barlow Condensed", Arial, sans-serif'; c.fillText('Footprint calculator', 40, 190);
     }), toneMapped: false,
   }));
   exitSign.rotation.y = -Math.PI / 2; exitSign.position.set(HALL.maxX - 0.2, 5, 12.5); root.add(exitSign);
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(4, 3.6), new THREE.MeshStandardMaterial({ color: 0x111, emissive: 0xf3c63f, emissiveIntensity: 0.25 }));
-  door.rotation.y = -Math.PI / 2; door.position.set(HALL.maxX - 0.1, 1.8, 12.5); root.add(door);
+  // a real double studio door: steel frame, two painted leaves with vision panels and push bars, a lit EXIT box
+  const door = new THREE.Group(); door.rotation.y = -Math.PI / 2; door.position.set(HALL.maxX, 0, 12.5); root.add(door);
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.45, metalness: 0.3 });
+  const frameD = mat.darkMetal;
+  for (const [w, h, x, y] of [[0.14, 3.1, -1.37, 1.55], [0.14, 3.1, 1.37, 1.55], [2.88, 0.14, 0, 3.07]]) {
+    const f = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.22), frameD); f.position.set(x, y, 0.08); door.add(f);
+  }
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x0a0c0e, roughness: 0.08, metalness: 0.1, emissive: 0x3a3020, emissiveIntensity: 0.4 });
+  for (const sx of [-1, 1]) {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.29, 2.98, 0.06), leafMat); leaf.position.set(sx * 0.655, 1.5, 0.05); door.add(leaf);
+    const vp = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.9), glassM); vp.position.set(sx * 0.66, 1.85, 0.085); door.add(vp);
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 10), mat.aluminium); bar.rotation.z = Math.PI / 2; bar.position.set(sx * 0.62, 1.02, 0.15); door.add(bar);
+    for (const bx of [0.12, 1.08]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.08), mat.aluminium); st.position.set(sx * bx, 1.02, 0.11); door.add(st); }
+    const kick = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.25, 0.01), mat.aluminium); kick.position.set(sx * 0.655, 0.14, 0.085); door.add(kick);
+  }
+  const exitBox = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.08), new THREE.MeshBasicMaterial({ map: canvasTexture(256, 96, (c, w, h) => {
+    c.fillStyle = '#0d8a3a'; c.fillRect(0, 0, w, h); c.fillStyle = '#eafff0'; c.font = '700 64px "Barlow Condensed", Arial, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('EXIT', w / 2, h / 2 + 3);
+  }) }));
+  exitBox.material.color.setScalar(1.6); exitBox.position.set(0, 3.45, 0.12); door.add(exitBox);
+  const doorLight = new THREE.PointLight(0xffe7c8, 14, 7, 1.8); doorLight.position.set(HALL.maxX - 1.2, 3.6, 12.5); root.add(doorLight);
 
   // a few road cases and cable runs in the corridor for scale
   const r = rng(42);
@@ -175,7 +197,7 @@ export async function buildStudio(scene, metas) {
     root.add(c);
   }
 
-  await dressStudio(scene, root, { floor, wallMat, W, cx, nBays: metas.length });
+  await dressStudio(scene, root, { floor, wallMat, W, cx, nBays: metas.length, lobbySign });
   return { root, bays, lights: { hemi, key } };
 }
 
@@ -213,7 +235,26 @@ export function bayAt(p, bays) {
 // Real CC0 PBR textures (Poly Haven / ambientCG, see assets/CREDITS.md), an HDRI for reflections, lobby lighting
 // and crew walking the corridor. Awaited by buildStudio, so it is all in place before window.__ready.
 const TX = 'assets/textures/';
-async function dressStudio(scene, root, { floor, wallMat, W, cx, nBays }) {
+async function dressStudio(scene, root, { floor, wallMat, W, cx, nBays, lobbySign }) {
+  // lobby LED screen: a photographic winter plate (Poly Haven stierberg_sunrise, CC0) under the studio name band
+  try {
+    const img = (await loadTexture('assets/textures/lobby/lobby_screen.jpg', { srgb: true, wrap: false })).image;
+    lobbySign.material.map = canvasTexture(1536, 640, (c, w, h) => {
+      c.drawImage(img, 0, 0, w, h);
+      c.fillStyle = 'rgba(8,10,12,.8)'; c.fillRect(0, h * 0.78, w, h * 0.22);
+      c.fillStyle = '#f3c63f'; c.fillRect(0, h * 0.78, 12, h * 0.22);
+      c.fillStyle = '#f3c63f'; c.font = '600 36px "Barlow Condensed", Arial, sans-serif'; c.fillText('STUDIO 5 · VIRTUAL PRODUCTION', 44, h * 0.85);
+      c.fillStyle = '#f1f1ec'; c.font = '800 76px "Barlow Condensed", Arial, sans-serif'; c.fillText('THE SUSTAINABLE SET', 40, h * 0.965);
+    });
+    lobbySign.material.color.setScalar(0.85); lobbySign.material.needsUpdate = true;
+  } catch (e) { /* keep the drawn plate */ }
+  // reception desk under the screen
+  const deskTop = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.06, 0.8), mat.aluminium); deskTop.position.set(-83.4, 1.08, 1.5); root.add(deskTop);
+  const deskBody = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.05, 0.7), new THREE.MeshStandardMaterial({ color: 0x23262a, roughness: 0.55, metalness: 0.2 }));
+  deskBody.position.set(-83.4, 0.525, 1.55); root.add(deskBody);
+  const deskGlow = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.02, 0.02), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); deskGlow.position.set(-83.4, 0.06, 1.92); root.add(deskGlow);
+  const mon = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.34, 0.03), new THREE.MeshStandardMaterial({ color: 0x111, emissive: 0x8fb0d0, emissiveIntensity: 0.5 }));
+  mon.position.set(-82.8, 1.32, 1.3); mon.rotation.y = 0.5 + Math.PI; root.add(mon);
   const D = HALL.maxZ - HALL.minZ;
   const [floorMat, wall, drape, metal, alu, rubber, hdr] = await Promise.all([
     loadPBR(TX + 'concrete_floor_worn_001', { files: { map: 'concrete_floor_worn_001_diff_2k.jpg', normalMap: 'concrete_floor_worn_001_nor_gl_2k.jpg', roughnessMap: 'concrete_floor_worn_001_rough_2k.jpg' }, repeat: [W / 5, D / 5] }),
@@ -230,7 +271,7 @@ async function dressStudio(scene, root, { floor, wallMat, W, cx, nBays }) {
   if (hdr && pm) scene.environment = pm.fromEquirectangular(hdr).texture;
 
   // polished, sealed studio concrete: low roughness so practicals and LED walls reflect in it
-  floorMat.color.set(0x6e7073); floorMat.roughness = 0.62; floorMat.normalScale.set(0.6, 0.6); floorMat.envMapIntensity = 0.55;
+  floorMat.color.set(0x56595c); floorMat.roughness = 0.6; floorMat.normalScale.set(0.6, 0.6); floorMat.envMapIntensity = 0.2; // the warehouse HDRI is bright: at grazing angles a stronger env turns the floor white
   floor.material = floorMat;
   // matt dark painted plaster on the hall walls
   for (const k of ['map', 'normalMap', 'roughnessMap']) wallMat[k] = wall[k];
@@ -248,8 +289,8 @@ async function dressStudio(scene, root, { floor, wallMat, W, cx, nBays }) {
   upgrade(mat.rubber, rubber, 0x8a8a8a, { roughness: 1 });
 
   // ---- lobby: the intro is filmed here, so light it like a real reception area
-  const lobbyKey = new THREE.PointLight(0xffe2c4, 260, 30, 1.3); lobbyKey.position.set(-87, 8.5, 5); root.add(lobbyKey);
-  const lobbyFill = new THREE.PointLight(0xdfe8ff, 120, 26, 1.3); lobbyFill.position.set(-78, 7, 13); root.add(lobbyFill);
+  const lobbyKey = new THREE.PointLight(0xffe2c4, 120, 24, 1.6); lobbyKey.position.set(-87, 8.5, 5); root.add(lobbyKey);
+  const lobbyFill = new THREE.PointLight(0xdfe8ff, 55, 20, 1.6); lobbyFill.position.set(-78, 7, 13); root.add(lobbyFill);
   // recessed ceiling troffers (emissive; bloom does the glow) and their pools on the floor
   const trofMat = new THREE.MeshBasicMaterial({ color: 0xfff3e2 });
   trofMat.color.multiplyScalar(2.2);
@@ -282,7 +323,7 @@ async function dressStudio(scene, root, { floor, wallMat, W, cx, nBays }) {
 
   // ---- crew: a receptionist, a runner and an operator walking the corridor (deterministic in time)
   const crew = await makePeople([
-    { model: 'woman_crew', clip: 'idle', pos: [-80.5, 0, 1.2], rotY: 0.35, timeOffset: 0.7 },
+    { model: 'woman_crew', clip: 'idle', pos: [-81.55, 0, 1.75], rotY: -0.75, timeOffset: 0.7 },
     { model: 'man_crew', clip: 'walk' },
     { model: 'man_casual', clip: 'walk' },
     { model: 'man_old', clip: 'idle', pos: [-72.5, 0, 15.6], rotY: -2.3, timeOffset: 1.9 },

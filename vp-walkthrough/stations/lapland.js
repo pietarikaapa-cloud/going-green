@@ -782,6 +782,11 @@ export async function create(ctx) {
 
   const cBlue = new THREE.Color(0x86a6dc), cGreen = new THREE.Color(0x7fe0b8), cMoon = new THREE.Color(0x9fb2d8), spillC = new THREE.Color();
   const hemiSkyDay = new THREE.Color(0x7d93cc), hemiSkyNight = new THREE.Color(0x3a4a78);
+  // an actor in a dark winter coat waiting by the kicksled for the take (skinned, posed from film time)
+  const actors = await kit.people([
+    { model: 'man_coat', clip: 'idle', pos: [3.25, snowH(3.25, -6.05) - 0.02, -6.05], rotY: -0.45, tint: 0x3a4250, timeOffset: 1.3 },
+  ]);
+  for (const a of actors) group.add(a.root);
   const fogDay = new THREE.Color(0x2c3c6c), fogNight = new THREE.Color(0x0c1328);
 
   return {
@@ -831,6 +836,8 @@ export async function create(ctx) {
       bayDrift.update(t); worldDrift.update(t); spindrift.update(t);
       bayDrift.points.visible = dU.uRev.value > 0.05; bayDrift.uniforms.uOpacity.value = 0.85 * Math.min(1, dU.uRev.value * 1.5);
       lantern.visible = dU.uRev.value > 0.6;
+      for (const a of actors) a.root.visible = dU.uRev.value > 0.6;
+      actors.update(t);
       const lf = 0.88 + 0.08 * Math.sin(t * 9.1) + 0.04 * Math.sin(t * 23.7 + 0.7);
       lanternL.intensity = lantern.visible ? 1.6 * lf : 0;
       if (lanternGlass) lanternGlass.emissiveIntensity = 2.5 * lf;
