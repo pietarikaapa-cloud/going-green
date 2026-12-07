@@ -31,3 +31,25 @@ All CC0 from Poly Haven (polyhaven.com), downloaded at 1k:
 - Textures: `textures/corrugated_iron_02`, `textures/concrete_floor_02`, `textures/metal_plate`
 - Models: `models/power_box_01` (Power Box 01), `models/modular_industrial_pipes_01` (textures reused on the cooling-water pipes)
 - `textures/world_land/land_mask_2k.png`: land mask rasterised from Natural Earth 1:110m land (public domain) via the world-atlas package (ISC).
+
+## Studio look + people (agent A: js/studio.js, js/kit.js, js/people.js)
+Textures (CC0, recompressed JPG):
+- concrete_floor_worn_001 (2k diff / nor_gl / rough) — https://polyhaven.com/a/concrete_floor_worn_001 — studio floor (Poly Haven, CC0)
+- plastered_wall_04 (1k) — https://polyhaven.com/a/plastered_wall_04 — hall walls (Poly Haven, CC0)
+- Fabric030 (1k Color/NormalGL/Roughness) — https://ambientcg.com/view?id=Fabric030 — black stage drapes (ambientCG, CC0)
+- Metal027 (512) — https://ambientcg.com/view?id=Metal027 — black powder-coated metal: stands, frames, truss (ambientCG, CC0)
+- Metal009 (512) — https://ambientcg.com/view?id=Metal009 — brushed aluminium (ambientCG, CC0)
+- Rubber004 (512) — https://ambientcg.com/view?id=Rubber004 — rubber: cables, wheels, kicks (ambientCG, CC0)
+HDRI:
+- hdri/empty_warehouse_01_1k.hdr — https://polyhaven.com/a/empty_warehouse_01 — studio reflections / IBL (Poly Haven, CC0)
+People:
+- models/people/people.glb (8 rigged, clothed characters with walk + idle clips, ~8 MB) built by
+  models/people/_build/build.py from:
+  - MakeHuman base mesh, morph targets, skeleton, skins, eyes, brows, lashes, hair and clothes: CC0 1.0
+    (Data Collection AB, Joel Palmius, Jonas Hauquier; community packs by Margaret Toigo and others), taken as data
+    from the npm package ara3d-data 1.3.0 (https://www.npmjs.com/package/ara3d-data, CC0; see its assets/LICENSE.txt).
+    No ara3d code is used.
+  - Walk cycle (Soldier.glb "Walk") and idle (Xbot.glb "idle") from the three.js r160 examples
+    (https://github.com/mrdoob/three.js/tree/r160/examples/models/gltf), originally Adobe Mixamo animations;
+    Mixamo content is royalty-free for use in projects (not for resale as standalone assets). Retargeted offline
+    onto the MakeHuman skeleton; the source .glb files are not shipped.
