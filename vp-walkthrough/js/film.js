@@ -53,11 +53,11 @@ export function buildTimeline(metas) {
   t = INTRO;
 
   // time-share a transit so the camera moves and turns at an even rate: [from, ...via, to] ({pos, look}) -> times
-  // between t0 and t1. Each leg costs its length plus 7 m per radian of turn, so a big swing is not crammed into a short hop.
+  // between t0 and t1. Each leg costs its length plus 12 m per radian of turn, so a big swing is not crammed into a short hop.
   const pace = (pts, t0, t1) => {
     const d = []; let tot = 0;
     const dir = (q) => q.look.clone().sub(q.pos).setY(0).normalize();
-    for (let k = 1; k < pts.length; k++) { const x = pts[k].pos.distanceTo(pts[k - 1].pos) + 7 * dir(pts[k]).angleTo(dir(pts[k - 1])); d.push(x); tot += x; }
+    for (let k = 1; k < pts.length; k++) { const x = pts[k].pos.distanceTo(pts[k - 1].pos) + 12 * dir(pts[k]).angleTo(dir(pts[k - 1])); d.push(x); tot += x; }
     let acc = 0; const out = [];
     for (let k = 1; k < pts.length - 1; k++) { acc += d[k - 1]; out.push(t0 + (t1 - t0) * acc / tot); }
     return out;
@@ -74,9 +74,9 @@ export function buildTimeline(metas) {
     const via = [];
     if (i > 0) {
       const p = bayX(i - 1);
-      via.push({ pos: new THREE.Vector3(p + 3.0, 2.15, 11.2), look: new THREE.Vector3(p + 14, 2.3, 1.5) }); // clears props at the bay front
+      via.push({ pos: new THREE.Vector3(p + 4.0, 2.4, 12.8), look: new THREE.Vector3(p + 22, 2.6, 10.5) }); // clears props at the bay front
     }
-    via.push({ pos: new THREE.Vector3(o.x - 4.2, 1.8, 11.8), look: new THREE.Vector3(o.x + 1.5, 2.4, -4) });
+    via.push({ pos: new THREE.Vector3(o.x - 5.5, 1.85, 12.6), look: new THREE.Vector3(o.x + 1.5, 2.4, -4) });
     const times = pace([prevEnd, ...via, { pos: first, look: v3(shots[0].look).add(o) }], t, t + TRANSIT);
     via.forEach((x, k) => keys.push({ t: times[k], pos: x.pos, look: x.look }));
     t += TRANSIT;
@@ -99,7 +99,7 @@ export function buildTimeline(metas) {
     [14.0, [last + 6.5, 6.8, 15.2], [last - 2.0, 1.8, -3]],
     [17.4, [last + 8.0, 5.0, 14.4], [last + 10, 3.0, -6]],
     [20.4, [last + 8.0, 3.6, 13.4], [last + 24, 3.8, 6]],
-    [OUTRO, [last + 13.2, 3.1, 12.9], [last + 22, 4.2, 12.5]],
+    [OUTRO, [last + 10.0, 3.2, 14.6], [last + 22, 4.2, 12.5]],
   ];
   outro.forEach(([dt, p, l]) => keys.push({ t: t + dt, pos: v3(p), look: v3(l) }));
   captions.push({ t: t + 3.4, d: 6.0, text: 'No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.' });
@@ -111,9 +111,11 @@ export function buildTimeline(metas) {
   const runs = [];
   keys.forEach((k, n) => { if (n === 0 || k.cut) runs.push([]); runs[runs.length - 1].push(k); });
 
-  // aim is splined as a view direction (unit length x 10 m), not as a look-at point, so the camera turns at an even rate
-  // however near or far each key's target is
-  keys.forEach((k) => { k.dir = k.look.clone().sub(k.pos).normalize().multiplyScalar(10); });
+  // aim is splined as a view direction, not as a look-at point, so the camera turns at an even rate however near or
+  // far each key's target is,
+  // as yaw/pitch angles (yaw unwrapped along each run), so turns go the short way at an even angular speed
+  keys.forEach((k) => { const d = k.look.clone().sub(k.pos).normalize(); k.dir = new THREE.Vector3(Math.atan2(d.x, -d.z), Math.asin(d.y), 0); });
+  runs.forEach((r) => r.forEach((k, n) => { if (n) { const prev = r[n - 1].dir.x; while (k.dir.x - prev > Math.PI) k.dir.x -= 2 * Math.PI; while (k.dir.x - prev < -Math.PI) k.dir.x += 2 * Math.PI; } }));
   const tans = runs.map((r) => ({ pos: tangents(r, 'pos'), dir: tangents(r, 'dir') }));
   const pos = new THREE.Vector3(), look = new THREE.Vector3();
   function camAt(time) {
@@ -128,7 +130,8 @@ export function buildTimeline(metas) {
     const u = Math.min(1, Math.max(0, (time - b.t) / span));
     hermite(b.pos, tg.pos[k], c.pos, tg.pos[Math.min(n - 1, k + 1)], u, span, pos);
     hermite(b.dir, tg.dir[k], c.dir, tg.dir[Math.min(n - 1, k + 1)], u, span, look);
-    look.setLength(10).add(pos);
+    const yaw = look.x, pitch = look.y;
+    look.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(10).add(pos);
     filmFx.fade = fadeAt(time);
     return { pos, look };
   }

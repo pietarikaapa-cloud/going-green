@@ -175,7 +175,7 @@ export async function buildStudio(scene, metas) {
     root.add(c);
   }
 
-  await dressStudio(scene, root, { floor, wallMat, W, cx });
+  await dressStudio(scene, root, { floor, wallMat, W, cx, nBays: metas.length });
   return { root, bays, lights: { hemi, key } };
 }
 
@@ -213,7 +213,7 @@ export function bayAt(p, bays) {
 // Real CC0 PBR textures (Poly Haven / ambientCG, see assets/CREDITS.md), an HDRI for reflections, lobby lighting
 // and crew walking the corridor. Awaited by buildStudio, so it is all in place before window.__ready.
 const TX = 'assets/textures/';
-async function dressStudio(scene, root, { floor, wallMat, W, cx }) {
+async function dressStudio(scene, root, { floor, wallMat, W, cx, nBays }) {
   const D = HALL.maxZ - HALL.minZ;
   const [floorMat, wall, drape, metal, alu, rubber, hdr] = await Promise.all([
     loadPBR(TX + 'concrete_floor_worn_001', { files: { map: 'concrete_floor_worn_001_diff_2k.jpg', normalMap: 'concrete_floor_worn_001_nor_gl_2k.jpg', roughnessMap: 'concrete_floor_worn_001_rough_2k.jpg' }, repeat: [W / 5, D / 5] }),
@@ -248,8 +248,8 @@ async function dressStudio(scene, root, { floor, wallMat, W, cx }) {
   upgrade(mat.rubber, rubber, 0x8a8a8a, { roughness: 1 });
 
   // ---- lobby: the intro is filmed here, so light it like a real reception area
-  const lobbyKey = new THREE.PointLight(0xffe2c4, 90, 26, 1.4); lobbyKey.position.set(-86, 8.5, 6); root.add(lobbyKey);
-  const lobbyFill = new THREE.PointLight(0xdfe8ff, 45, 24, 1.4); lobbyFill.position.set(-78, 7, 13); root.add(lobbyFill);
+  const lobbyKey = new THREE.PointLight(0xffe2c4, 260, 30, 1.3); lobbyKey.position.set(-87, 8.5, 5); root.add(lobbyKey);
+  const lobbyFill = new THREE.PointLight(0xdfe8ff, 120, 26, 1.3); lobbyFill.position.set(-78, 7, 13); root.add(lobbyFill);
   // recessed ceiling troffers (emissive; bloom does the glow) and their pools on the floor
   const trofMat = new THREE.MeshBasicMaterial({ color: 0xfff3e2 });
   trofMat.color.multiplyScalar(2.2);
@@ -286,6 +286,11 @@ async function dressStudio(scene, root, { floor, wallMat, W, cx }) {
     { model: 'man_crew', clip: 'walk' },
     { model: 'man_casual', clip: 'walk' },
     { model: 'man_old', clip: 'idle', pos: [-72.5, 0, 15.6], rotY: -2.3, timeOffset: 1.9 },
+    // one crew member at each bay threshold, watching the stage (stage-left of the opening, clear of station props)
+    ...Array.from({ length: nBays }, (_, i) => ({
+      model: ['man_crew', 'woman_crew', 'man_casual', 'woman_casual', 'man_work', 'man_old'][i % 6], clip: 'idle',
+      pos: [bayX(i) - 11.6 + (i % 2) * 0.6, 0, 8.1 - (i % 3) * 0.4], rotY: Math.PI - 0.55, timeOffset: i * 0.83,
+    })),
   ]);
   crew.forEach((p) => root.add(p.root));
   const [, w1, w2] = crew;
@@ -301,6 +306,6 @@ async function dressStudio(scene, root, { floor, wallMat, W, cx }) {
   (scene.userData.onFrame || []).push((t) => {
     walkAt(w1, t, 13.9, 1, 4);         // walks into shot from the lobby during the intro
     walkAt(w2, t, 11.2, -1, 37);
-    crew[0].update(t); crew[3].update(t);
+    crew.forEach((p, i) => { if (i !== 1 && i !== 2) p.update(t); });
   });
 }

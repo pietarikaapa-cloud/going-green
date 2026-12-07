@@ -1,4 +1,4 @@
-// Boot: build the studio, load the five stations, run the walkthrough or the film.
+// Boot: build the studio, load the six stations, run the walkthrough or the film.
 import * as THREE from 'three';
 import { createEngine } from './engine.js';
 import { buildStudio, bayAt, START, HALL } from './studio.js';
@@ -121,7 +121,7 @@ async function boot() {
       // clapper-slate title card: sticks, a row of slate fields, the title and a subtitle
       if (tt) {
         const fields = tt.number > 0 ? [`Scene ${String(tt.number).padStart(2, '0')}`, 'Take 1', 'The Sustainable Set']
-          : tt.number < 0 ? ['Next', 'Stage 2', 'Footprint'] : ['Prod.', 'A film about virtual production'];
+          : tt.number < 0 ? ['Next', 'Footprint calculator'] : ['Prod.', 'A film about virtual production'];
         titleEl.innerHTML = `<div class="tc-sticks"></div><div class="tc-board"><div class="tc-n">${fields.map((f) => `<span>${f}</span>`).join('')}</div><div class="tc-t">${tt.title}</div><div class="tc-s">${tt.subtitle || ''}</div></div>`;
       }
     }

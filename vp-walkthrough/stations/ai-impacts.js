@@ -4,6 +4,7 @@
 // turns the production's digital tools into kWh, litres and kgCO2e under different grids.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadPBR, loadHDR, loadGLTF, loadTexture } from '../js/assets.js';
 
 // ---------------------------------------------------------------- figures (all sourced; estimates are marked)
@@ -111,8 +112,8 @@ export const meta = {
     shots: [
       { t: 0, pos: [0, 1.75, 8.6], look: [0, 2.6, -8] },
       { t: 6, pos: [-1.0, 1.7, 6.6], look: [-0.7, 2.8, -9] },
-      { t: 12, pos: [0.15, 1.68, 5.3], look: [0.05, 2.25, -10] },
-      { t: 18.5, pos: [0.0, 1.62, 3.5], look: [0, 2.1, -10] },
+      { t: 12, pos: [0.1, 1.66, 3.9], look: [0.05, 2.2, -10] },
+      { t: 18.5, pos: [0.0, 1.6, 0.9], look: [0, 2.0, -10] },
       { t: 24, pos: [2.0, 1.7, 3.8], look: [6.2, 1.85, 0.6] },
       { t: 28.5, pos: [1.4, 1.8, 4.6], look: [3.5, 2.6, -6] },
       { t: 33, pos: [0.6, 1.85, 4.2], look: [1.5, 3.4, -10] },
@@ -192,32 +193,74 @@ function drawLedger(c, W, H, L, { title = 'FOOTPRINT LEDGER', hl = null } = {}) 
 
 // rack-front material: canvas albedo + an LED emissive map that blinks per server, per instance, from uTime
 function rackMaterials(uTime) {
-  const U = 42;
-  const front = canvasTex(256, 1024, (c, w, h) => {
-    c.fillStyle = '#0d0f11'; c.fillRect(0, 0, w, h);
-    const r = mulberry(5);
-    let u = 1;
-    while (u < U - 1) {
-      const n = r() < 0.7 ? 2 : r() < 0.5 ? 1 : 4; // 2U GPU servers mostly
-      const y0 = h - (u + n) * (h / U), hh = n * (h / U) - 2;
-      c.fillStyle = r() < 0.15 ? '#1b1e21' : '#16181b'; c.fillRect(14, y0, w - 28, hh);
-      c.fillStyle = '#0a0b0c';
-      for (let x = 40; x < w - 50; x += 7) for (let y = y0 + 4; y < y0 + hh - 3; y += 6) c.fillRect(x + ((y / 6) % 2) * 3, y, 3, 3); // mesh grille
-      c.fillStyle = '#2c3034'; c.fillRect(14, y0, 18, hh); c.fillRect(w - 32, y0, 18, hh); // ears
-      u += n;
+  // a 42U rack front drawn like a photo of a GPU hall: top-of-rack switches with port rows, 4U GPU servers with
+  // honeycomb grilles and drive sleds, 1U blanking panels, handles and asset tags. LEDs go to a separate emissive map.
+  const U = 42, W = 512, H = 2048, uh = H / U;
+  const r = mulberry(5);
+  const units = [];
+  let u = 0;
+  units.push({ u: U - 2, n: 1, type: 'switch' }, { u: U - 3, n: 1, type: 'switch' }, { u: U - 4, n: 1, type: 'patch' });
+  while (u < U - 6) {
+    const pick = r();
+    const n = pick < 0.62 ? 4 : pick < 0.82 ? 2 : 1;
+    if (u + n > U - 5) break;
+    units.push({ u, n, type: n === 1 ? (r() < 0.6 ? 'blank' : 'pdu') : n === 2 ? 'cpu' : 'gpu', shade: r() });
+    u += n;
+  }
+  const yOf = (x) => H - (x.u + x.n) * uh;
+  const front = canvasTex(W, H, (c) => {
+    c.fillStyle = '#08090a'; c.fillRect(0, 0, W, H);
+    for (const x of units) {
+      const y0 = yOf(x) + 2, hh = x.n * uh - 4;
+      const g = c.createLinearGradient(0, y0, 0, y0 + hh);
+      const base = x.type === 'blank' ? 30 : x.type === 'switch' ? 34 : 24 + (x.shade ?? 0.5) * 8;
+      g.addColorStop(0, `rgb(${base + 14},${base + 16},${base + 19})`); g.addColorStop(1, `rgb(${base},${base + 1},${base + 3})`);
+      c.fillStyle = g; c.fillRect(22, y0, W - 44, hh);
+      c.fillStyle = 'rgba(255,255,255,0.07)'; c.fillRect(22, y0, W - 44, 2);
+      if (x.type === 'gpu' || x.type === 'cpu') {
+        // honeycomb grille
+        const gx0 = 70, gx1 = x.type === 'gpu' ? W - 70 : W * 0.55, gy0 = y0 + 8, gy1 = y0 + hh - 8;
+        c.fillStyle = '#050506';
+        for (let yy = gy0, row = 0; yy < gy1; yy += 7, row++) for (let xx = gx0 + (row % 2) * 4; xx < gx1; xx += 8) { c.beginPath(); c.arc(xx, yy, 2.6, 0, 6.3); c.fill(); }
+        if (x.type === 'cpu') { // 2.5" drive sleds
+          for (let k = 0; k < 8; k++) { const dx = W * 0.57 + k * 22; c.fillStyle = '#3a3e43'; c.fillRect(dx, y0 + 6, 18, hh - 12); c.fillStyle = '#141618'; c.fillRect(dx + 3, y0 + 10, 12, hh - 26); }
+        } else {
+          c.fillStyle = '#c9ced2'; c.fillRect(W / 2 - 40, y0 + hh / 2 - 9, 80, 18); // asset tag
+          c.fillStyle = '#2a2e33'; for (let k = 0; k < 9; k++) c.fillRect(W / 2 - 34 + k * 8, y0 + hh / 2 - 6, 3, 12);
+        }
+        c.fillStyle = '#4a5056'; c.fillRect(30, y0 + 6, 16, hh - 12); c.fillRect(W - 46, y0 + 6, 16, hh - 12); // handles
+      } else if (x.type === 'switch') {
+        c.fillStyle = '#050607';
+        for (let k = 0; k < 32; k++) { const px = 60 + k * 12.5; c.fillRect(px, y0 + 8, 10, 12); c.fillRect(px, y0 + 26, 10, 12); }
+        c.fillStyle = '#1d5fb8'; for (let k = 0; k < 18; k++) { c.fillRect(64 + k * 22, y0 + 40, 3, 8); } // fibre boots
+      } else if (x.type === 'patch') {
+        c.fillStyle = '#d8b02a'; for (let k = 0; k < 24; k++) c.fillRect(60 + k * 16, y0 + 10, 10, 26);
+      } else if (x.type === 'pdu') {
+        c.fillStyle = '#101214'; for (let k = 0; k < 12; k++) c.fillRect(70 + k * 30, y0 + 12, 18, 22);
+      }
     }
-    c.fillStyle = '#26292c'; c.fillRect(0, 0, 14, h); c.fillRect(w - 14, 0, 14, h);
+    // rails and rack frame
+    c.fillStyle = '#1e2124'; c.fillRect(0, 0, 22, H); c.fillRect(W - 22, 0, 22, H);
+    c.fillStyle = '#0d0e10'; for (let y = 0; y < H; y += uh / 3) { c.fillRect(8, y + 2, 6, 6); c.fillRect(W - 14, y + 2, 6, 6); }
+    c.fillStyle = '#16181a'; c.fillRect(0, 0, W, 18); c.fillRect(0, H - 18, W, 18);
   });
-  const leds = canvasTex(256, 1024, (c, w, h) => {
-    c.fillStyle = '#000'; c.fillRect(0, 0, w, h);
-    for (let u = 1; u < U - 1; u++) {
-      const y = h - (u + 0.5) * (h / U);
-      c.fillStyle = '#39ff8a'; c.fillRect(w - 46, y - 2, 5, 4);
-      c.fillStyle = u % 3 ? '#4fb6ff' : '#ffb03a'; c.fillRect(w - 38, y - 2, 5, 4);
-      c.fillStyle = '#39ff8a'; c.fillRect(22, y - 1, 4, 3);
+  const leds = canvasTex(W, H, (c) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    for (const x of units) {
+      const y0 = yOf(x) + 2, hh = x.n * uh - 4;
+      if (x.type === 'gpu' || x.type === 'cpu') {
+        c.fillStyle = '#3dff8f'; c.fillRect(W - 62, y0 + 10, 6, 5);
+        c.fillStyle = '#5ab8ff'; c.fillRect(W - 62, y0 + 20, 6, 5);
+        if (x.type === 'cpu') for (let k = 0; k < 8; k++) { c.fillStyle = k % 3 ? '#3dff8f' : '#5ab8ff'; c.fillRect(W * 0.57 + k * 22 + 6, y0 + hh - 13, 6, 4); }
+        else { c.fillStyle = '#ffb23d'; c.fillRect(54, y0 + 10, 5, 5); }
+      } else if (x.type === 'switch') {
+        for (let k = 0; k < 32; k++) { const px = 60 + k * 12.5; c.fillStyle = k % 5 ? '#3dff8f' : '#ffb23d'; c.fillRect(px + 1, y0 + 4, 4, 3); c.fillRect(px + 5, y0 + 39, 4, 3); }
+      } else if (x.type === 'pdu') {
+        c.fillStyle = '#ff4a3a'; c.fillRect(W - 90, y0 + 14, 30, 16);
+      }
     }
   });
-  const m = new THREE.MeshStandardMaterial({ map: front, emissive: 0xffffff, emissiveMap: leds, emissiveIntensity: 2.4, roughness: 0.55, metalness: 0.4 });
+  const m = new THREE.MeshStandardMaterial({ map: front, emissive: 0xffffff, emissiveMap: leds, emissiveIntensity: 3.0, roughness: 0.45, metalness: 0.5 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vInstP;')
@@ -226,7 +269,7 @@ function rackMaterials(uTime) {
       .replace('#include <emissivemap_fragment>', `
         #ifdef USE_EMISSIVEMAP
           vec4 emissiveColor = texture2D( emissiveMap, vEmissiveMapUv );
-          vec2 cell = floor(vEmissiveMapUv * vec2(8.0, 42.0));
+          vec2 cell = floor(vEmissiveMapUv * vec2(40.0, 126.0));
           float hh = fract(sin(dot(cell + floor(vInstP.xz * 3.1), vec2(12.9898, 78.233))) * 43758.5453);
           float blink = step(0.3, fract(hh * 17.3 + uTime * (0.4 + hh * 3.0)));
           totalEmissiveRadiance *= emissiveColor.rgb * mix(0.15, 1.0, blink);
@@ -250,16 +293,16 @@ function mulberry(seed) {
 }
 
 // rising vapour plumes, analytic in time
-function plumeMaterial(uTime, color = 0xe8e4dc) {
+function plumeMaterial(uTime, color = 0xe8e4dc, rise = 22, grow = 1) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, fog: false,
-    uniforms: { uTime, uColor: { value: new THREE.Color(color) }, uScale: { value: 900 } },
+    uniforms: { uTime, uColor: { value: new THREE.Color(color) }, uScale: { value: 900 * grow }, uRise: { value: rise }, uGrow: { value: grow } },
     vertexShader: `
       attribute vec4 aSeed; // x,z jitter, phase, speed
-      uniform float uTime; uniform float uScale; varying float vA;
+      uniform float uTime; uniform float uScale; uniform float uRise; uniform float uGrow; varying float vA;
       void main() {
         float ph = fract(aSeed.z + uTime * aSeed.w);
-        vec3 p = position + vec3(aSeed.x * (0.4 + ph * 3.0) + ph * ph * 9.0, ph * 22.0, aSeed.y * (0.4 + ph * 3.0) - ph * 2.0);
+        vec3 p = position + vec3(aSeed.x * (0.4 + ph * 3.0) * uGrow + ph * ph * 9.0 * uGrow, ph * uRise, aSeed.y * (0.4 + ph * 3.0) * uGrow - ph * 2.0 * uGrow);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         gl_PointSize = uScale * (1.6 + ph * 7.0) / -mv.z;
@@ -285,7 +328,7 @@ function lonLat(lon, lat, R) {
   return new THREE.Vector3(-Math.cos(phi) * cl * R, Math.sin(lat * Math.PI / 180) * R, Math.sin(phi) * cl * R);
 }
 
-function lattice(h, w0, w1) {
+function lattice(h, w0, w1, arm = w1 * 2.1, insulators = false) {
   // a steel lattice pylon from thin boxes (merged)
   const parts = [];
   const leg = (x, z) => { const g = new THREE.BoxGeometry(0.18, h, 0.18); const lean = (w0 - w1) / 2 / h; g.translate(0, h / 2, 0); const m = new THREE.Matrix4().makeShear(0, 0, -Math.sign(x) * lean, -Math.sign(z) * lean, 0, 0); g.applyMatrix4(m); g.translate(x, 0, z); return g; };
@@ -294,7 +337,14 @@ function lattice(h, w0, w1) {
     const y = h * (k + 0.5) / 9, wd = w0 + (w1 - w0) * y / h;
     for (const rz of [0, Math.PI / 2]) for (const f of [-1, 1]) { const g = new THREE.BoxGeometry(wd * 1.3, 0.08, 0.08); g.rotateZ(k % 2 ? 0.7 : -0.7); g.translate(0, y, f * wd / 2); g.rotateY(rz); parts.push(g); }
   }
-  for (const y of [h * 0.72, h * 0.86, h]) { const g = new THREE.BoxGeometry(w1 * 4.2, 0.22, 0.3); g.translate(0, y, 0); parts.push(g); }
+  for (const y of [h * 0.72, h * 0.86, h]) {
+    const g = new THREE.BoxGeometry(arm * 2, 0.22, 0.3); g.translate(0, y, 0); parts.push(g);
+    for (const sx of [-1, 1]) { const b2 = new THREE.BoxGeometry(arm * 0.9, 0.12, 0.12); b2.rotateZ(sx * 0.5); b2.translate(sx * arm * 0.45, y - arm * 0.22, 0); parts.push(b2); } // arm struts
+    if (insulators && y < h) for (const sx of [-1, 1]) { // glass-disc insulator strings
+      for (let k = 0; k < 7; k++) { const d = new THREE.CylinderGeometry(0.16, 0.16, 0.06, 8); d.translate(sx * (arm - 0.4), y - 0.25 - k * 0.2, 0); parts.push(d); }
+      const rod = new THREE.CylinderGeometry(0.03, 0.03, 1.5, 4); rod.translate(sx * (arm - 0.4), y - 0.8, 0); parts.push(rod);
+    }
+  }
   return mergeGeometries(parts.map((g) => g.toNonIndexed()));
 }
 
@@ -347,6 +397,7 @@ export async function create(ctx) {
   const desk = new THREE.Group(); desk.position.set(-6.4, 0, 3.3); desk.rotation.y = 0.35; group.add(desk);
   const top = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 0.85), kit.mat.darkMetal); top.position.y = 0.76; desk.add(top);
   for (const sx of [-1.2, 1.2]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.76, 0.75), kit.mat.darkMetal); l.position.set(sx, 0.38, 0); desk.add(l); }
+  const aiScreens = []; // AI-generated content on stage (for the UI's AI layer switch)
   const queueTex = canvasTex(640, 360, (c, w, h) => {
     c.fillStyle = '#07090b'; c.fillRect(0, 0, w, h);
     c.fillStyle = '#6fc3ff'; c.font = `700 26px ${FONT}`; c.fillText('GENERATION QUEUE · crowd_v3', 20, 36);
@@ -365,6 +416,7 @@ export async function create(ctx) {
     const m = new THREE.Group(); m.position.set(x, 0.79, -0.18); m.rotation.y = (1 - i) * 0.22; desk.add(m);
     const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.44, 0.035), kit.mat.darkMetal); bezel.position.y = 0.38; m.add(bezel);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.394), screenMat(tex, 0.85)); scr.position.set(0, 0.38, 0.019); m.add(scr);
+    if (tex === queueTex) aiScreens.push(scr);
     const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.05), kit.mat.darkMetal); st.position.y = 0.09; m.add(st);
   });
   // the footprint ledger: a large screen on a rolling stand, stage right, angled to the mark
@@ -400,6 +452,7 @@ export async function create(ctx) {
   const sun = new THREE.DirectionalLight(0xffffff, 1); sun.position.set(-40, 30, -60); W.add(sun); W.add(sun.target);
   const locs = LOCS.map(() => { const g = new THREE.Group(); g.visible = false; W.add(g); return g; });
   const locLook = [];
+  const plumes = {};
 
   // ---------------- 0 · generated film backdrop: desert at golden hour
   {
@@ -436,22 +489,33 @@ export async function create(ctx) {
   }
 
   // ---------------- 1 · hyperscale data hall: cold aisles, hot-aisle containment, overhead trays and the ledger displays
+  // Built in a sub-group whose origin sits at the wall; scaled 1.4x so the aisle fills the wall from the stage mark
+  // (the same picture as standing a few metres into a real aisle). Lit by blue-white strips with fake floor reflections.
+  const hall = new THREE.Group();
   {
     const L = locs[1];
-    const Z0 = -10.4, Z1 = -96, rackW = 0.6, rackD = 1.2, rackH = 2.3;
-    const floorTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#9aa0a4'; c.fillRect(0, 0, w, h); c.strokeStyle = '#5e6367'; c.lineWidth = 4; c.strokeRect(0, 0, w, h); });
-    floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(60 / 0.6, 100 / 0.6);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 100), new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.42, metalness: 0.1 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -55); L.add(floor);
-    const perfTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#7d8388'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2e31'; for (let x = 16; x < w; x += 14) for (let y = 16; y < h; y += 14) { c.beginPath(); c.arc(x, y, 3.5, 0, 7); c.fill(); } c.strokeStyle = '#4c5155'; c.lineWidth = 6; c.strokeRect(0, 0, w, h); });
-    perfTex.wrapS = perfTex.wrapT = THREE.RepeatWrapping; perfTex.repeat.set(3, (Z0 - Z1) / 0.6);
-    const perfM = new THREE.MeshStandardMaterial({ map: perfTex, roughness: 0.5, metalness: 0.3 });
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(60, 100), new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.9 }));
-    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 5.6, -55); L.add(ceil);
+    L.add(hall); hall.scale.setScalar(1.4); hall.position.z = -10.3;
+    const Z0 = -0.2, Z1 = -62, rackW = 0.6, rackD = 1.2, rackH = 2.3, CEIL = 5.2;
+    const LEN = Z0 - Z1, ZC = (Z0 + Z1) / 2;
+    // floor: 600 mm raised-floor tiles, glossy, a little see-through so mirrored light strips read as reflections
+    const tile = canvasTex(512, 512, (c, w, h) => {
+      c.fillStyle = '#8d9397'; c.fillRect(0, 0, w, h);
+      const r = mulberry(12); for (let i = 0; i < 3000; i++) { const v = 120 + r() * 40; c.fillStyle = `rgba(${v},${v + 3},${v + 6},0.08)`; c.fillRect(r() * w, r() * h, 2, 2); }
+      c.strokeStyle = '#3b4044'; c.lineWidth = 6; c.strokeRect(0, 0, w, h);
+      c.strokeStyle = 'rgba(255,255,255,0.15)'; c.lineWidth = 2; c.strokeRect(5, 5, w - 10, h - 10);
+    });
+    tile.wrapS = tile.wrapT = THREE.RepeatWrapping; tile.repeat.set(44 / 0.6, LEN / 0.6);
+    const floorM = new THREE.MeshStandardMaterial({ map: tile, roughness: 0.16, metalness: 0.05, transparent: true, opacity: 0.84, envMapIntensity: 0.6 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(44, LEN), floorM); floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, ZC); hall.add(floor);
+    const under = new THREE.Mesh(new THREE.PlaneGeometry(44, LEN), new THREE.MeshBasicMaterial({ color: 0x05070a })); under.rotation.x = -Math.PI / 2; under.position.set(0, -6, ZC); hall.add(under);
+    const perfTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#8a9095'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f2326'; for (let x = 18; x < w - 8; x += 11) for (let y = 18; y < h - 8; y += 11) { c.beginPath(); c.arc(x, y, 3.2, 0, 7); c.fill(); } c.strokeStyle = '#3b4044'; c.lineWidth = 6; c.strokeRect(0, 0, w, h); });
+    perfTex.wrapS = perfTex.wrapT = THREE.RepeatWrapping; perfTex.repeat.set(3, LEN / 0.6);
+    const perfM = new THREE.MeshStandardMaterial({ map: perfTex, roughness: 0.3, metalness: 0.3, transparent: true, opacity: 0.88 });
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(44, LEN), new THREE.MeshStandardMaterial({ color: 0x262b31, roughness: 0.9 }));
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(0, CEIL, ZC); hall.add(ceil);
     const aisles = [-12, -6, 0, 6, 12];
-    const nPer = Math.floor((Z0 - Z1) / rackW);
+    const nPer = Math.floor(LEN / rackW);
     const rackG = new THREE.BoxGeometry(rackW, rackH, rackD); rackG.translate(0, rackH / 2, 0);
-    // a rack's front is its +z face; rotate so fronts face the cold aisle
     const racks = new THREE.InstancedMesh(rackG, rackMats, aisles.length * 2 * nPer);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     let n = 0;
@@ -461,55 +525,87 @@ export async function create(ctx) {
         q.setFromAxisAngle(up, side < 0 ? Math.PI / 2 : -Math.PI / 2);
         racks.setMatrixAt(n++, m4.compose(new THREE.Vector3(x, 0, z), q, sc));
       }
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.8, Z0 - Z1), perfM); strip.rotation.x = -Math.PI / 2; strip.position.set(c, 0.004, (Z0 + Z1) / 2); L.add(strip);
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.8, LEN), perfM); strip.rotation.x = -Math.PI / 2; strip.position.set(c, 0.004, ZC); hall.add(strip);
     });
-    racks.instanceMatrix.needsUpdate = true; L.add(racks);
-    // hot-aisle containment: roof panels + end doors between rows, overhead cable trays, light strips over cold aisles
-    const glassM = new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: 0.15, metalness: 0.5, transparent: true, opacity: 0.85 });
-    const trayM = new THREE.MeshStandardMaterial({ color: 0xd8a51c, roughness: 0.5, metalness: 0.2 });
-    const lightM = new THREE.MeshBasicMaterial({ color: 0xdfeeff });
-    const steelM = new THREE.MeshStandardMaterial({ color: 0x3a3f44, roughness: 0.5, metalness: 0.7 });
+    racks.instanceMatrix.needsUpdate = true; hall.add(racks);
+    const glassM = new THREE.MeshStandardMaterial({ color: 0x2a3540, roughness: 0.08, metalness: 0.6, transparent: true, opacity: 0.55 });
+    const frameM = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.35, metalness: 0.8 });
+    const trayM = new THREE.MeshStandardMaterial({ color: 0xe3ad1e, roughness: 0.45, metalness: 0.1 });
+    const ladderM = new THREE.MeshStandardMaterial({ color: 0x1a1c1e, roughness: 0.5, metalness: 0.6 });
+    const busM = new THREE.MeshStandardMaterial({ color: 0x5d646b, roughness: 0.35, metalness: 0.85 });
+    const tapM = new THREE.MeshStandardMaterial({ color: 0xd2661e, roughness: 0.5, metalness: 0.2 });
+    const lightM = new THREE.MeshBasicMaterial({ color: 0xe8f2ff, toneMapped: false });
     const hotLabel = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#b8321e'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `700 40px ${FONT}`; c.fillText('HOT AISLE 45°C', 14, 46); });
-    const parts = { glass: [], tray: [], light: [], steel: [] };
-    [-9, -3, 3, 9].forEach((hx) => {
-      parts.glass.push(new THREE.BoxGeometry(1.8, 0.04, Z0 - Z1).translate(hx, rackH + 0.1, (Z0 + Z1) / 2));
-      parts.glass.push(new THREE.BoxGeometry(1.8, rackH, 0.05).translate(hx, rackH / 2, Z0 + 0.05));
-      const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), new THREE.MeshBasicMaterial({ map: hotLabel })); tag.position.set(hx, rackH - 0.25, Z0 + 0.09); L.add(tag);
-      parts.steel.push(new THREE.BoxGeometry(0.5, 0.35, Z0 - Z1).translate(hx, 3.3, (Z0 + Z1) / 2)); // busway / duct
+    const P = { glass: [], frame: [], tray: [], ladder: [], bus: [], tap: [], light: [], mirror: [] };
+    [-9, -3, 3, 9].forEach((hx) => { // hot-aisle containment: glass roof and doors, framing
+      P.glass.push(new THREE.BoxGeometry(1.8, 0.03, LEN).translate(hx, rackH + 0.12, ZC));
+      P.glass.push(new THREE.BoxGeometry(1.7, rackH - 0.1, 0.03).translate(hx, rackH / 2, Z0 + 0.06));
+      for (let z = Z0; z > Z1; z -= 2.4) P.frame.push(new THREE.BoxGeometry(1.9, 0.05, 0.05).translate(hx, rackH + 0.15, z));
+      P.frame.push(new THREE.BoxGeometry(0.06, rackH, 0.06).translate(hx - 0.86, rackH / 2, Z0 + 0.07), new THREE.BoxGeometry(0.06, rackH, 0.06).translate(hx + 0.86, rackH / 2, Z0 + 0.07));
+      const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.22), new THREE.MeshBasicMaterial({ map: hotLabel })); tag.position.set(hx, rackH - 0.3, Z0 + 0.1); hall.add(tag);
+      // busway with orange tap-off boxes over each row of racks
+      for (const s of [-1, 1]) {
+        P.bus.push(new THREE.BoxGeometry(0.22, 0.32, LEN).translate(hx + s * 1.5, 3.05, ZC));
+        for (let z = Z0 - 0.6; z > Z1; z -= 1.8) P.tap.push(new THREE.BoxGeometry(0.3, 0.36, 0.42).translate(hx + s * 1.5, 2.72, z));
+      }
     });
     aisles.forEach((c) => {
-      for (const s of [-1, 1]) parts.tray.push(new THREE.BoxGeometry(0.5, 0.08, Z0 - Z1).translate(c + s * 1.5, rackH + 0.55, (Z0 + Z1) / 2));
-      parts.light.push(new THREE.BoxGeometry(0.16, 0.05, Z0 - Z1).translate(c, 4.3, (Z0 + Z1) / 2));
-      for (let z = Z0 - 3; z > Z1; z -= 6) parts.steel.push(new THREE.BoxGeometry(0.04, 1.8, 0.04).translate(c + 1.5, 4.0, z), new THREE.BoxGeometry(0.04, 1.8, 0.04).translate(c - 1.5, 4.0, z));
+      for (const s of [-1, 1]) { // yellow fibre trays and black power ladders above the rack fronts
+        P.tray.push(new THREE.BoxGeometry(0.45, 0.1, LEN).translate(c + s * 1.35, rackH + 0.75, ZC));
+        P.ladder.push(new THREE.BoxGeometry(0.04, 0.1, LEN).translate(c + s * 1.35 - 0.3, rackH + 1.25, ZC), new THREE.BoxGeometry(0.04, 0.1, LEN).translate(c + s * 1.35 + 0.3, rackH + 1.25, ZC));
+        for (let z = Z0; z > Z1; z -= 0.6) P.ladder.push(new THREE.BoxGeometry(0.6, 0.03, 0.04).translate(c + s * 1.35, rackH + 1.22, z));
+        for (let z = Z0 - 1.5; z > Z1; z -= 3) P.ladder.push(new THREE.BoxGeometry(0.03, CEIL - rackH - 0.7, 0.03).translate(c + s * 1.35, (CEIL + rackH + 0.7) / 2, z));
+      }
+      for (const lx of [-0.5, 0.5]) { // twin light lines over the cold aisle, and their mirror images below the glossy floor
+        P.light.push(new THREE.BoxGeometry(0.09, 0.04, LEN).translate(c + lx, CEIL - 0.6, ZC));
+        P.mirror.push(new THREE.BoxGeometry(0.09, 0.04, LEN).translate(c + lx, -(CEIL - 0.6), ZC));
+      }
     });
-    L.add(new THREE.Mesh(mergeGeometries(parts.glass), glassM), new THREE.Mesh(mergeGeometries(parts.tray), trayM), new THREE.Mesh(mergeGeometries(parts.light), lightM), new THREE.Mesh(mergeGeometries(parts.steel), steelM));
+    for (let z = Z0 - 3; z > Z1; z -= 6) P.ladder.push(new THREE.BoxGeometry(44, 0.5, 0.3).translate(0, CEIL - 0.25, z)); // roof beams
+    const mk = (parts, m) => hall.add(new THREE.Mesh(mergeGeometries(parts), m));
+    mk(P.glass, glassM); mk(P.frame, frameM); mk(P.tray, trayM); mk(P.ladder, ladderM); mk(P.bus, busM); mk(P.tap, tapM); mk(P.light, lightM);
+    hall.add(new THREE.Mesh(mergeGeometries(P.mirror), new THREE.MeshBasicMaterial({ color: 0x7088a8, toneMapped: false })));
+    // cold-aisle light pools on the floor (additive)
+    const poolTex = canvasTex(64, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(150,190,255,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+    const poolM = new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+    aisles.forEach((c) => { const pl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, LEN), poolM); pl.rotation.x = -Math.PI / 2; pl.position.set(c, 0.01, ZC); hall.add(pl); });
+    // heat shimmer above the hot aisles (very faint, warm, animated)
+    const hazeM = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime },
+      vertexShader: 'varying vec2 vUv; varying vec3 vP; void main(){ vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vP;
+        void main(){ float n = sin(vP.z * 3.1 + uTime * 2.3 + sin(vUv.y * 9.0 + uTime) * 2.0) * sin(vP.z * 1.3 - uTime * 1.7 + vUv.y * 5.0);
+          float a = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.5, vUv.y) * (0.5 + 0.5 * n) * 0.05; gl_FragColor = vec4(1.0, 0.62, 0.35, a); }`,
+    });
+    [-9, -3, 3, 9].forEach((hx) => { const hz = new THREE.Mesh(new THREE.PlaneGeometry(LEN, 1.4), hazeM); hz.rotation.y = Math.PI / 2; hz.position.set(hx, rackH + 0.9, ZC); hall.add(hz); });
     // displays: one hanging over the central cold aisle, three on the end wall
-    const hang = new THREE.Group(); hang.position.set(0, 3.5, -19); L.add(hang);
-    const hb = new THREE.Mesh(new THREE.BoxGeometry(2.7, 1.58, 0.08), steelM); hang.add(hb);
-    const hs = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.4625), screenMat(ledgerTex, 1.0)); hs.position.z = 0.045; hang.add(hs);
-    for (const sx of [-1, 1]) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 6), steelM); rod.position.set(sx * 1.1, 1.6, 0); hang.add(rod); }
-    const endWall = new THREE.Mesh(new THREE.PlaneGeometry(60, 5.6), new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.8 })); endWall.position.set(0, 2.8, Z1 - 0.5); L.add(endWall);
-    [-14, 0, 14].forEach((x) => { const s = new THREE.Mesh(new THREE.PlaneGeometry(8, 4.5), screenMat(ledgerTex, 1.1)); s.position.set(x, 3.4, Z1 - 0.4); L.add(s); });
-    locLook.push({ bg: new THREE.Color(0x1a2430), bgInt: 1, fog: new THREE.FogExp2(0x1e2a36, 0.016), hemi: [0xcfe0ff, 0x5a6470, 2.4], sun: [0xe6f0ff, 1.6, [4, 30, 18]] });
+    const hang = new THREE.Group(); hang.position.set(0, 3.35, -8.5); hall.add(hang);
+    hang.add(new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.18, 0.07), busM));
+    const hs = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 1.08), screenMat(ledgerTex, 1.0)); hs.position.z = 0.04; hang.add(hs);
+    for (const sx of [-1, 1]) { const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.3, 6), busM); rod.position.set(sx * 0.8, 1.2, 0); hang.add(rod); }
+    const endWall = new THREE.Mesh(new THREE.PlaneGeometry(44, CEIL), new THREE.MeshStandardMaterial({ color: 0x2c3137, roughness: 0.8 })); endWall.position.set(0, CEIL / 2, Z1 - 0.4); hall.add(endWall);
+    [-12, 0, 12].forEach((x) => { const sc2 = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.15), screenMat(ledgerTex, 1.1)); sc2.position.set(x, 2.6, Z1 - 0.3); hall.add(sc2); });
+    locLook.push({ bg: new THREE.Color(0x1b2633), bgInt: 1, fog: new THREE.FogExp2(0x22303f, 0.018), hemi: [0xd6e6ff, 0x606a78, 2.6], sun: [0xe6f0ff, 1.4, [4, 30, 18]], env: 'room' });
   }
 
-  // ---------------- 2 · outside: cooling towers with vapour plumes, chillers, water pipes, substation and pylons
+  // ---------------- 2 · outside: cell-type cooling towers with plumes, chillers, water pipes, substation, pylons, and a
+  // power station's hyperboloid tower on the horizon. Lit by the sky HDRI (image-based lighting) and a low sun.
   {
     const L = locs[2];
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), yard || new THREE.MeshStandardMaterial({ color: 0x7a7670, roughness: 0.9 }));
-    if (yard) { yard.map.repeat.set(140, 140); yard.normalMap.repeat.set(140, 140); yard.roughnessMap.repeat.set(140, 140); yard.color.set(0xd2ccc2); }
+    if (yard) { yard.map.repeat.set(140, 140); yard.normalMap.repeat.set(140, 140); yard.roughnessMap.repeat.set(140, 140); yard.color.set(0xd8cfc2); yard.envMapIntensity = 0.3; }
     ground.rotation.x = -Math.PI / 2; L.add(ground);
     // data-hall building (left)
     const fac = facade || new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.5, metalness: 0.5 });
-    const fac2 = fac.clone(); // per-face repeats
-    [fac, fac2].forEach((m, k) => { if (m.map) ['map', 'normalMap', 'roughnessMap'].forEach((s) => { m[s] = m[s].clone(); m[s].repeat.set(k ? 18 : 30, 4); m[s].needsUpdate = true; }); });
+    const fac2 = fac.clone(); const fac3 = fac.clone();
+    [[fac, 30, 4], [fac2, 18, 4], [fac3, 3, 2]].forEach(([m, rx, ry]) => { if (m.map) ['map', 'normalMap', 'roughnessMap'].forEach((s) => { m[s] = m[s].clone(); m[s].repeat.set(rx, ry); m[s].needsUpdate = true; }); });
     const roofM = new THREE.MeshStandardMaterial({ color: 0x5c6064, roughness: 0.8, metalness: 0.3 });
     const bld = new THREE.Mesh(new THREE.BoxGeometry(64, 15, 110), [fac, fac, roofM, roofM, fac2, fac2]);
     bld.position.set(-40, 7.5, -95); L.add(bld);
     const bandM = new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.6 });
     const band = new THREE.Mesh(new THREE.BoxGeometry(64.2, 1.2, 110.2), bandM); band.position.set(-40, 15, -95); L.add(band);
-    // big screen on the facade showing the ledger
-    const bill = new THREE.Mesh(new THREE.PlaneGeometry(14, 7.875), screenMat(ledgerTex, 1.2)); bill.position.set(-26, 7.6, -39.9); L.add(bill);
+    for (let x = -66; x < -14; x += 10) { const d = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.5, metalness: 0.6 })); d.position.set(x, 2.1, -39.95); L.add(d); } // loading doors
+    const bill = new THREE.Mesh(new THREE.PlaneGeometry(14, 7.875), screenMat(ledgerTex, 1.2)); bill.position.set(-26, 8.2, -39.85); L.add(bill);
     // rooftop chillers
     const chG = new THREE.BoxGeometry(2.4, 1.8, 9); chG.translate(0, 0.9, 0);
     const fanTex = canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#4a4f54'; c.fillRect(0, 0, w, h); for (let y = 64; y < h; y += 128) { c.fillStyle = '#1b1e21'; c.beginPath(); c.arc(64, y, 54, 0, 7); c.fill(); c.strokeStyle = '#5a6066'; c.lineWidth = 3; for (let a = 0; a < 5; a++) { c.beginPath(); c.moveTo(64, y); c.lineTo(64 + Math.cos(a * 1.26) * 50, y + Math.sin(a * 1.26) * 50); c.stroke(); } } });
@@ -518,62 +614,105 @@ export async function create(ctx) {
     const chillers = new THREE.InstancedMesh(chG, chM, nCh);
     for (let i = 0; i < nCh; i++) chillers.setMatrixAt(i, new THREE.Matrix4().makeTranslation(-68 + (i % 18) * 3.2, 15.6, -52 - Math.floor(i / 18) * 12));
     L.add(chillers);
-    // mechanical-draft cooling towers (right) with plumes
-    const twM = new THREE.MeshStandardMaterial({ color: 0x9da3a8, roughness: 0.7, metalness: 0.2 });
-    const louvreTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#6b7176'; c.fillRect(0, 0, w, h); c.fillStyle = '#2b3034'; for (let y = 0; y < h; y += 12) c.fillRect(0, y, w, 6); });
-    louvreTex.wrapS = louvreTex.wrapT = THREE.RepeatWrapping; louvreTex.repeat.set(2, 1);
-    const louvM = new THREE.MeshStandardMaterial({ map: louvreTex, roughness: 0.8, metalness: 0.3 });
+    // cell-type mechanical-draft cooling towers: louvred air inlets all round, cased upper body, flared fan stacks, rails
+    const louvreTex = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#7b8287'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 16) { const g = c.createLinearGradient(0, y, 0, y + 16); g.addColorStop(0, '#c3c8cc'); g.addColorStop(0.45, '#8a9095'); g.addColorStop(0.5, '#1d2124'); g.addColorStop(1, '#2b3034'); c.fillStyle = g; c.fillRect(0, y, w, 16); } for (let x = 0; x < w; x += 64) { c.fillStyle = '#5a6066'; c.fillRect(x, 0, 6, h); } });
+    louvreTex.wrapS = louvreTex.wrapT = THREE.RepeatWrapping; louvreTex.repeat.set(3, 1.5);
+    const louvM = new THREE.MeshStandardMaterial({ map: louvreTex, roughness: 0.6, metalness: 0.4 });
+    const caseM = fac3;
+    const deckM = new THREE.MeshStandardMaterial({ color: 0x6e757b, roughness: 0.7, metalness: 0.4 });
+    const stackG = new THREE.LatheGeometry([[2.7, 0], [2.75, 0.4], [2.9, 1.4], [3.2, 2.4], [3.45, 2.9], [3.5, 3.0]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
+    const stackM = new THREE.MeshStandardMaterial({ color: 0xa9b0b6, roughness: 0.5, metalness: 0.3, side: THREE.DoubleSide });
+    const railM = new THREE.MeshStandardMaterial({ color: 0xe0b42a, roughness: 0.5, metalness: 0.3 });
     const plumeSrc = [];
-    const nT = low ? 4 : 6;
+    const nT = low ? 4 : 6, X0 = 8, CW = 8.2;
+    const louv = new THREE.Mesh(new THREE.BoxGeometry(nT * CW, 3.4, 8.2), louvM); louv.position.set(X0 + (nT - 1) * CW / 2, 1.9, -58); L.add(louv);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(nT * CW, 4.2, 8.2), caseM); body.position.set(X0 + (nT - 1) * CW / 2, 5.7, -58); L.add(body);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(nT * CW + 0.4, 0.3, 8.6), deckM); deck.position.set(X0 + (nT - 1) * CW / 2, 7.95, -58); L.add(deck);
+    const basin = new THREE.Mesh(new THREE.BoxGeometry(nT * CW + 0.6, 0.4, 8.8), new THREE.MeshStandardMaterial({ color: 0x8d8a84, roughness: 0.9 })); basin.position.set(X0 + (nT - 1) * CW / 2, 0.2, -58); L.add(basin);
+    const railParts = [];
     for (let i = 0; i < nT; i++) {
-      const x = 10 + i * 8.4, z = -58;
-      const body = new THREE.Mesh(new THREE.BoxGeometry(8, 7, 8), twM); body.position.set(x, 4.5, z); L.add(body);
-      const louv = new THREE.Mesh(new THREE.BoxGeometry(8.05, 2.6, 8.05), louvM); louv.position.set(x, 1.3, z); L.add(louv);
-      const stack = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.3, 2.6, 24, 1, true), twM); stack.position.set(x, 9.3, z); L.add(stack);
-      plumeSrc.push([x, 10.4, z]);
+      const x = X0 + i * CW;
+      const st = new THREE.Mesh(stackG, stackM); st.position.set(x, 8.1, -58); L.add(st);
+      plumeSrc.push([x, 11.0, -58]);
     }
-    L.add(plumePoints(plumeMaterial(uTime), plumeSrc, low ? 70 : 140, mulberry(77)));
-    // water: big supply/return pipes from towers to the building, plus a storage tank
+    for (const z of [-62.1, -53.9]) { railParts.push(new THREE.BoxGeometry(nT * CW, 0.05, 0.05).translate(X0 + (nT - 1) * CW / 2, 9.15, z)); for (let x = X0 - CW / 2; x <= X0 + (nT - 0.5) * CW; x += 1.6) railParts.push(new THREE.BoxGeometry(0.05, 1.1, 0.05).translate(x, 8.6, z)); }
+    for (let k = 0; k < 18; k++) railParts.push(new THREE.BoxGeometry(0.5, 0.04, 0.04).translate(X0 - CW / 2 - 0.3, 0.4 + k * 0.45, -55)); // ladder rungs
+    railParts.push(new THREE.BoxGeometry(0.04, 8.3, 0.04).translate(X0 - CW / 2 - 0.3, 4.2, -55.25), new THREE.BoxGeometry(0.04, 8.3, 0.04).translate(X0 - CW / 2 - 0.3, 4.2, -54.75));
+    L.add(new THREE.Mesh(mergeGeometries(railParts), railM));
+    L.add(plumes.cells = plumePoints(plumeMaterial(uTime), plumeSrc, low ? 70 : 140, mulberry(77)));
+    // the grid: a power station's natural-draft cooling tower (hyperboloid) far off, with its own plume
+    const hyp = []; for (let k = 0; k <= 16; k++) { const y = k / 16 * 120, a = 26, b = 70, y0 = 85; hyp.push(new THREE.Vector2(a * Math.sqrt(1 + ((y - y0) / b) ** 2), y)); }
+    const ndM = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.9, side: THREE.DoubleSide });
+    [[150, -620], [235, -660]].forEach(([x, z]) => { const t = new THREE.Mesh(new THREE.LatheGeometry(hyp, 48), ndM); t.position.set(x, 0, z); L.add(t); });
+    L.add(plumes.station = plumePoints(plumeMaterial(uTime, 0xf0ece6, 90, 3.0), [[150, 118, -620], [235, 118, -660]], low ? 60 : 110, mulberry(78)));
+    // water: supply/return pipes with flanges and supports, risers into the hall and the tower basin, valves, a tank
     const pipeM = pipeTex ? new THREE.MeshStandardMaterial({ map: pipeTex[0], normalMap: pipeTex[1], roughnessMap: pipeTex[2], metalness: 0.5, color: 0x7fa6c4 }) : new THREE.MeshStandardMaterial({ color: 0x4a7aa0, roughness: 0.4, metalness: 0.5 });
-    const pipeParts = [];
-    for (const [y, dz] of [[1.4, 0], [1.4, 1.6]]) {
-      const a = new THREE.CylinderGeometry(0.55, 0.55, 54, 20, 1); a.rotateZ(Math.PI / 2); a.translate(17, y, -46 + dz); pipeParts.push(a);
-      for (let x = -8; x < 44; x += 6) pipeParts.push(new THREE.BoxGeometry(0.3, y, 1.8).translate(x, y / 2, -46 + 0.8));
+    const pipeParts = [], flangeParts = [];
+    for (const [y, dz] of [[1.6, 0], [1.6, 1.6]]) {
+      const a = new THREE.CylinderGeometry(0.5, 0.5, 54, 24, 1); a.rotateZ(Math.PI / 2); a.translate(17, y, -46 + dz); pipeParts.push(a);
+      for (let x = -9; x < 44; x += 4) { const f = new THREE.CylinderGeometry(0.62, 0.62, 0.12, 24); f.rotateZ(Math.PI / 2); f.translate(x, y, -46 + dz); flangeParts.push(f); }
+      for (let x = -8; x < 44; x += 6) { flangeParts.push(new THREE.BoxGeometry(0.25, y - 0.4, 0.25).translate(x, (y - 0.4) / 2, -46 + dz), new THREE.BoxGeometry(0.3, 0.12, 1.2).translate(x, y - 0.46, -46 + dz)); }
+      const ri = new THREE.CylinderGeometry(0.5, 0.5, 9, 24); ri.translate(-8.5, 1.6 + 4.5, -46 + dz); pipeParts.push(ri);
+      const el = new THREE.TorusGeometry(0.8, 0.5, 12, 16, Math.PI / 2); el.rotateY(Math.PI); el.translate(-7.7, 2.4, -46 + dz); pipeParts.push(el);
+      const dn = new THREE.CylinderGeometry(0.5, 0.5, 10.4, 24); dn.rotateX(Math.PI / 2); dn.translate(44, y, -46 + dz - 5.2); pipeParts.push(dn);
     }
-    const riser = new THREE.CylinderGeometry(0.55, 0.55, 8, 20); riser.translate(-8, 5, -46); pipeParts.push(riser);
+    for (const x of [20, 32]) for (const dz of [0, 1.6]) { const v = new THREE.CylinderGeometry(0.08, 0.08, 1.2, 8); v.translate(x, 2.6, -46 + dz); flangeParts.push(v); const w = new THREE.TorusGeometry(0.35, 0.05, 6, 16); w.rotateX(Math.PI / 2); w.translate(x, 3.2, -46 + dz); flangeParts.push(w); }
     L.add(new THREE.Mesh(mergeGeometries(pipeParts.map((g) => g.toNonIndexed())), pipeM));
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 12, 40), new THREE.MeshStandardMaterial({ color: 0xc9ccc8, roughness: 0.45, metalness: 0.5 })); tank.position.set(52, 6, -88); L.add(tank);
-    // substation: transformers, gantries, fence
+    L.add(new THREE.Mesh(mergeGeometries(flangeParts.map((g) => g.toNonIndexed())), new THREE.MeshStandardMaterial({ color: 0x3f5f78, roughness: 0.4, metalness: 0.7 })));
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 12, 40), new THREE.MeshStandardMaterial({ color: 0xc9ccc8, roughness: 0.45, metalness: 0.5 })); tank.position.set(56, 6, -88); L.add(tank);
+    // substation: transformers with radiators and bushings, gantries, chain-link fence
     const trM = plate || new THREE.MeshStandardMaterial({ color: 0x6f7a74, roughness: 0.5, metalness: 0.6 });
     if (plate) plate.color.set(0x8a948e);
+    const finM = new THREE.MeshStandardMaterial({ color: 0x75807a, roughness: 0.5, metalness: 0.6 });
+    const bushM = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.35 });
     for (let i = 0; i < 3; i++) {
-      const t = new THREE.Mesh(new THREE.BoxGeometry(4.2, 4, 3), trM); t.position.set(2 + i * 7, 2, -84); L.add(t);
-      for (let k = 0; k < 3; k++) { const ins = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.28, 1.8, 8), new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.4 })); ins.position.set(2 + i * 7 - 1.2 + k * 1.2, 4.9, -84); L.add(ins); }
+      const x0 = 3 + i * 8;
+      const t = new THREE.Mesh(new THREE.BoxGeometry(4.2, 4, 3), trM); t.position.set(x0, 2.2, -86); L.add(t);
+      const fins = []; for (let k = 0; k < 10; k++) fins.push(new THREE.BoxGeometry(0.05, 3.2, 1.0).translate(x0 - 1.8 + k * 0.4, 2.0, -84.0));
+      L.add(new THREE.Mesh(mergeGeometries(fins), finM));
+      const bush = []; for (let k = 0; k < 3; k++) for (let d = 0; d < 6; d++) { const g = new THREE.CylinderGeometry(0.26 - (d % 2) * 0.08, 0.26 - (d % 2) * 0.08, 0.3, 10); g.translate(x0 - 1.2 + k * 1.2, 4.4 + d * 0.3, -86); bush.push(g); }
+      L.add(new THREE.Mesh(mergeGeometries(bush), bushM));
     }
-    const gantry = lattice(14, 1.6, 1.0);
+    const gantry = lattice(14, 1.6, 1.0, 4, true);
     const pylonM = new THREE.MeshStandardMaterial({ color: 0x8e9499, roughness: 0.55, metalness: 0.7 });
-    [[-1, -92], [22, -92]].forEach(([x, z]) => { const g = new THREE.Mesh(gantry, pylonM); g.position.set(x, 0, z); L.add(g); });
-    const pylonG = lattice(38, 6, 1.6);
+    [[-2, -96], [26, -96]].forEach(([x, z]) => { const g = new THREE.Mesh(gantry, pylonM); g.position.set(x, 0, z); L.add(g); });
+    const fenceTex = canvasTex(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(190,196,200,1)'; c.lineWidth = 2.5; for (let k = -h; k < w; k += 16) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k + h, h); c.stroke(); c.beginPath(); c.moveTo(k + h, 0); c.lineTo(k, h); c.stroke(); } });
+    fenceTex.wrapS = fenceTex.wrapT = THREE.RepeatWrapping;
+    const fenceParts = [], posts = [];
+    const fence = (x0, z0, x1, z1) => {
+      const len = Math.hypot(x1 - x0, z1 - z0), g = new THREE.PlaneGeometry(len, 2.6);
+      const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len / 1.2, uv.getY(i) * 2.6 / 1.2);
+      g.rotateY(-Math.atan2(z1 - z0, x1 - x0)); g.translate((x0 + x1) / 2, 1.3, (z0 + z1) / 2); fenceParts.push(g);
+      for (let s = 0; s <= len; s += 3) posts.push(new THREE.CylinderGeometry(0.05, 0.05, 2.9, 6).translate(x0 + (x1 - x0) * s / len, 1.45, z0 + (z1 - z0) * s / len));
+    };
+    fence(-7, -76, 32, -76); fence(-7, -76, -7, -100); fence(32, -76, 32, -100);
+    L.add(new THREE.Mesh(mergeGeometries(fenceParts), new THREE.MeshStandardMaterial({ map: fenceTex, alphaTest: 0.4, side: THREE.DoubleSide, metalness: 0.6, roughness: 0.5 })));
+    L.add(new THREE.Mesh(mergeGeometries(posts), pylonM));
+    // transmission line: lattice pylons with insulator strings, conductors hanging from the strings
+    const H = 38, ARM = 7;
+    const pylonG = lattice(H, 6, 1.6, ARM, true);
     const pyl = [[40, -130], [100, -170], [170, -215], [250, -265], [340, -320], [-30, -170], [-60, -260], [-95, -350]];
     const pylons = new THREE.InstancedMesh(pylonG, pylonM, pyl.length);
-    pyl.forEach(([x, z], i) => { const a = i < 5 ? -0.6 : 0.33; pylons.setMatrixAt(i, new THREE.Matrix4().makeRotationY(a).setPosition(x, 0, z)); });
+    const ang = pyl.map((p, i) => { const prev = i === 0 ? [26, -96] : i === 5 ? [-2, -96] : pyl[i - 1]; return Math.atan2(-(p[1] - prev[1]), p[0] - prev[0]) + Math.PI / 2; });
+    pyl.forEach(([x, z], i) => pylons.setMatrixAt(i, new THREE.Matrix4().makeRotationY(ang[i]).setPosition(x, 0, z)));
     L.add(pylons);
-    // conductors: catenaries between pylons (and into the substation)
     const wireM = new THREE.LineBasicMaterial({ color: 0x2a2c2e });
-    const chains = [[[22, -92], ...pyl.slice(0, 5)], [[-1, -92], ...pyl.slice(5)]];
-    chains.forEach((ch) => {
-      for (const off of [-6.5, 0, 6.5]) for (const hy of [27, 32.5]) {
+    const chains = [[[26, -96], ...pyl.slice(0, 5)], [[-2, -96], ...pyl.slice(5)]];
+    chains.forEach((ch, ci) => {
+      for (const off of [-(ARM - 0.4), ARM - 0.4]) for (const hy of [H * 0.72 - 1.55, H * 0.86 - 1.55]) {
         const pts = [];
         for (let k = 0; k < ch.length - 1; k++) {
           const [ax, az] = ch[k], [bx, bz] = ch[k + 1];
-          const ha = k === 0 ? 12 : hy + 0.5, hb = hy + 0.5;
+          const ha = k === 0 ? 12.4 : hy, hb = hy;
           const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), nx = -dz / len, nz = dx / len;
-          for (let s = 0; s <= 16; s++) { const u = s / 16; pts.push(new THREE.Vector3(ax + dx * u + nx * off * (k === 0 ? u : 1), ha + (hb - ha) * u - Math.sin(u * Math.PI) * len * 0.03, az + dz * u + nz * off * (k === 0 ? u : 1))); }
+          const oa = k === 0 ? off * 4 / ARM : off;
+          for (let s = 0; s <= 16; s++) { const u = s / 16, o = oa + (off - oa) * u; pts.push(new THREE.Vector3(ax + dx * u + nx * o, ha + (hb - ha) * u - Math.sin(u * Math.PI) * len * 0.03, az + dz * u + nz * o)); }
         }
         L.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM));
       }
+      void ci;
     });
-    locLook.push({ bg: sky, bgInt: 0.75, fog: new THREE.Fog(0xb8a898, 90, 700), hemi: [0xffe0c4, 0x4a4440, 0.9], sun: [0xffc890, 2.6, [70, 32, 90]] });
+    locLook.push({ bg: sky, bgInt: 0.75, fog: new THREE.Fog(0xb8a898, 90, 900), hemi: [0xffe0c4, 0x4a4440, 0.5], sun: [0xffc890, 2.4, [70, 32, 90]], env: 'sky' });
   }
 
   // ---------------- 3 · where it lands: a globe with arcs from the studio to the places the footprint goes
@@ -648,10 +787,21 @@ export async function create(ctx) {
     const sp = [], r = mulberry(31);
     for (let i = 0; i < (low ? 800 : 1600); i++) { const v = new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize().multiplyScalar(300); if (v.z < 60) sp.push(v.x, Math.abs(v.y) * 0.9 - 20, v.z); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-    L.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xbfd0ff, size: 1.3, sizeAttenuation: false, fog: false })));
+    L.add(plumes.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xbfd0ff, size: 1.3, sizeAttenuation: false, fog: false })));
     locLook.push({ bg: new THREE.Color(0x020409), bgInt: 1, fog: null, hemi: [0x8090b0, 0x101010, 0.4], sun: [0xffffff, 0.5, [0, 20, 10]] });
   }
   vol.setSpill(0xffd2a0, 26);
+  // image-based lighting per place: the sky HDRI outside, a neutral room probe in the hall (gives the glossy floor sheen)
+  {
+    const pm = new THREE.PMREMGenerator(ctx.renderer);
+    const envs = { sky: sky ? pm.fromEquirectangular(sky).texture : null, room: pm.fromScene(new RoomEnvironment(ctx.renderer), 0.04).texture };
+    pm.dispose();
+    locs.forEach((g, i) => {
+      const e = envs[locLook[i].env];
+      if (!e) return;
+      g.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; ms.forEach((m) => { if (m.isMeshStandardMaterial && !m.envMap) { m.envMap = e; m.envMapIntensity = locLook[i].env === 'sky' ? (m === yard ? 0.3 : 0.9) : Math.min(m.envMapIntensity, 0.6); m.needsUpdate = true; } }); });
+    });
+  }
   const spillCol = [0xffc890, 0xa8c8ff, 0xffc8a0, 0x7090ff];
 
   // ================================================================ location switching (a diffusion "re-generation" between places)
@@ -673,6 +823,11 @@ export async function create(ctx) {
   const DIP = 1.1; // seconds each side of the switch
 
   // ================================================================ interactive controls
+  // UI switches (js/ui.js): the generated backdrop and the generation-queue screen form the AI layer; particles and
+  // stage lights follow the built-in switches. All of these are always on in the film.
+  const ui = ctx.ui || {};
+  if (typeof ui.addLayer === 'function') ui.addLayer({ id: 'ai', label: 'AI layer', kind: 'ai', objects: [locs[0], ...aiScreens] });
+  const isOn = (id) => (typeof ui.isOn === 'function' ? ui.isOn(id) : true);
   buildControls();
   function buildControls() {
     const host = ctx.ui && ctx.ui.controls;
@@ -756,11 +911,14 @@ export async function create(ctx) {
         refreshLedger(values, sel.studio, sel.dc);
       }
       showLoc(loc); // film: a pure function of localTime, whether or not this bay is the active one
+      const fx = isOn('particles');
+      for (const k of ['cells', 'station', 'stars']) if (plumes[k]) plumes[k].visible = fx;
+      screenGlow.intensity = isOn('lights') ? 1.6 : 0;
       vol.setReveal(state.reveal * dip);
       vol.update(state);
       // gentle motion in each place: a slow dolly down the aisle, drifting plumes, a turning globe
       const t = state.time;
-      locs[1].position.z = Math.sin(t * 0.05) * 3 + (state.mode === 'film' ? Math.min(Math.max(state.localTime - 11.5, 0), 14) * 0.45 - 3 : 0);
+      locs[1].position.z = state.mode === 'film' ? -3.2 + smooth(11.5, 26, state.localTime) * 3.0 : -1.6 + Math.sin(t * 0.05) * 1.2; // a slow dolly down the aisle
       locs[2].position.x = Math.sin(t * 0.03) * 3;
       if (state.mode === 'film') {
         const u = smooth(45, 62, state.localTime);
