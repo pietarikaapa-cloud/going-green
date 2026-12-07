@@ -328,7 +328,7 @@ export async function create(ctx) {
         .replace('#include <common>', `#include <common>
           uniform float uSnow; uniform float uSnowGain; uniform sampler2D tSNoise; uniform vec2 uMapScale; uniform float uSideSnow;
           uniform vec3 uLamps[8]; uniform vec3 uLampCol; uniform float uLampI;
-          uniform vec4 uCars[2]; uniform float uWet;
+          uniform vec4 uCars[2]; uniform float uWet; uniform vec3 uOrigin;
           #ifdef SP_WNOR
             uniform sampler2D tNor; uniform float uNorScale;
           #endif
@@ -404,14 +404,15 @@ export async function create(ctx) {
               vec3 L = uLamps[i] - vLoc; float d = length(L); vec3 Ld = L / d;
               float att = pow(clamp(1.0 - pow(d / 60.0, 4.0), 0.0, 1.0), 2.0) / max(d * d * 0.25, 0.01);
               float sp = pow(max(dot(Nw, normalize(Ld + V)), 0.0), shin) * (shin + 8.0) / 25.0;
-              reflectedLight.directSpecular += uLampCol * (uLampI * 0.06 * att * sp * gloss);
+              reflectedLight.directSpecular += uLampCol * (uLampI * 0.22 * att * sp * gloss);
             }
             for (int i = 0; i < 2; i++) {
               vec4 cr = uCars[i]; if (cr.w <= 0.0) continue;
               float dir = cr.z, cz = cr.y;  // (x, z, heading along z: +1 / -1, headlight intensity)
               float ahead = (vLoc.z - cz) * dir - 2.2;
               float lat = vLoc.x - cr.x;
-              float pool = smoothstep(0.0, 3.0, ahead) * exp(-ahead / 16.0) * exp(-lat * lat / (0.9 + ahead * 0.08));
+              float ah = max(ahead, 0.0);
+              float pool = smoothstep(0.0, 3.0, ahead) * exp(-ah / 16.0) * exp(-lat * lat / (0.9 + ah * 0.08));
               float up = smoothstep(0.3, 0.9, Nw.y);
               reflectedLight.directDiffuse += vec3(1.0, 0.93, 0.8) * (cr.w * 2.4 * pool * up) * BRDF_Lambert(material.diffuseColor);
               // headlight glare reflected on the wet road toward the camera
@@ -661,6 +662,7 @@ export async function create(ctx) {
   world.add(worldHalo);
 
   // --- parked cars under snow
+  const traffic = { cars: [] };
   {
     const body = new RoundedBoxGeometry(4.1, 0.72, 1.76, 3, 0.16); body.translate(0, 0.62, 0);
     const cabin = new RoundedBoxGeometry(2.3, 0.6, 1.56, 3, 0.18); cabin.translate(-0.2, 1.22, 0);
@@ -673,7 +675,7 @@ export async function create(ctx) {
     for (const g of [body, cabin, snow, wheels]) g.rotateY(Math.PI / 2);
     const cars = [
       [2.55, -13.4], [2.55, -27.5], [2.5, -36.5], [2.55, -52], [2.6, -66], [2.55, -84], [2.55, -101],
-      [-2.55, -12.6], [-2.55, -21.8], [-2.5, -43.5], [-2.55, -58], [-2.6, -79], [-2.55, -96],
+      [-2.55, -12.6], [-2.5, -43.5], [-2.55, -58], [-2.6, -79], [-2.55, -96],
     ];
     const cols = [0xa8adb3, 0x1b2a44, 0x7a1a1a, 0x121314, 0xd8d8d4, 0x3c4a3e, 0x4a4f57, 0x8a8f96];
     const bodyMat = mk({ color: 0xffffff, roughness: 0.35, metalness: 0.6 }, { space: 'world' });
@@ -691,6 +693,57 @@ export async function create(ctx) {
       });
       world.add(im);
     }
+    // traffic: one car arrives down the street and parks, one snowed-in car pulls out and drives away
+    const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 4.6, 3.8) });
+    const tailM = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 0.15, 0.1) });
+    const mkCar = (color, snowy) => {
+      const gC = new THREE.Group();
+      const bm = mk({ color, roughness: 0.3, metalness: 0.6 }, { space: 'world' });
+      gC.add(new THREE.Mesh(body, bm), new THREE.Mesh(cabin, glassMat), new THREE.Mesh(wheels, tyreMat));
+      if (snowy) gC.add(new THREE.Mesh(snow, snowMat));
+      for (const sx of [-0.62, 0.62]) {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.1, 0.03), lampM); hl.position.set(sx, 0.72, 2.06); gC.add(hl);
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.03), tailM); tl.position.set(sx, 0.78, -2.06); gC.add(tl);
+      }
+      world.add(gC); return gC;
+    };
+    const carA = mkCar(0x2a3440, false), carB = mkCar(0x8a1c1c, true);
+    traffic.cars = [carA, carB];
+  }
+
+  // headlight / tail-light glare (positions follow the moving cars)
+  const headHalo = haloPoints([0, 1, 2, 3].map(() => new THREE.Vector3()), 2.4);
+  const tailHalo = haloPoints([0, 1, 2, 3].map(() => new THREE.Vector3()), 1.4);
+  headHalo.material.uniforms.uCol.value.set(0xfff2dc); tailHalo.material.uniforms.uCol.value.set(0xff2a14);
+  world.add(headHalo, tailHalo);
+  const _v = new THREE.Vector3();
+  function placeTraffic(lt) {
+    const [carA, carB] = traffic.cars;
+    // A: arrives from 320 m away at ~40 km/h, slows and pulls in to the kerb at z = -44.2, lights off
+    const tl = lt % 90;
+    const rem = 276 - 11 * tl, D = 0.5 * (rem + Math.sqrt(rem * rem + 16));
+    const zA = -44.2 - D, xA = 2.55 - 1.2 * Math.min(1, Math.max(0, (D - 0.3) / 14));
+    const iA = 1 - kit.smooth(27.5, 29.5, tl);
+    carA.position.set(xA, G, zA); carA.rotation.y = -0.06 * kit.smooth(14, 2, D) * (D > 0.3 ? 1 : 0);
+    // B: snowed-in car pulls out at 7 s and drives away down the street
+    const tb = Math.max(0, tl - 7), dB = tb < 6 ? tb * tb : 36 + 12 * (tb - 6);
+    const xB = -2.55 + 1.2 * Math.min(1, dB / 9);
+    const zB = -21.8 - dB;
+    carB.position.set(xB, G, zB); carB.rotation.y = Math.PI + (dB > 0.1 && dB < 9 ? 0.09 * Math.sin(Math.PI * dB / 9) : 0);
+    const iB = kit.smooth(4.5, 6, tl) * (zB > -330 ? 1 : 0);
+    carB.visible = zB > -330;
+    SU.uCars.value[0].set(xA, zA, 1, iA);
+    SU.uCars.value[1].set(xB, zB, -1, iB);
+    const hp = headHalo.geometry.attributes.position, tp = tailHalo.geometry.attributes.position, hs = headHalo.geometry.attributes.aS, ts = tailHalo.geometry.attributes.aS;
+    [carA, carB].forEach((c, ci) => {
+      c.updateMatrix();
+      const on = ci ? iB : iA;
+      for (let k = 0; k < 2; k++) {
+        _v.set(k ? 0.62 : -0.62, 0.72, 2.1).applyMatrix4(c.matrix); hp.setXYZ(ci * 2 + k, _v.x, _v.y, _v.z); hs.setX(ci * 2 + k, 2.6 * on);
+        _v.set(k ? 0.62 : -0.62, 0.78, -2.1).applyMatrix4(c.matrix); tp.setXYZ(ci * 2 + k, _v.x, _v.y, _v.z); ts.setX(ci * 2 + k, (ci ? 1.6 : 1.1) * Math.max(on, ci ? 0 : 0.0));
+      }
+    });
+    hp.needsUpdate = tp.needsUpdate = hs.needsUpdate = ts.needsUpdate = true;
   }
 
   // --- pillar box and phone box (left pavement)
@@ -817,6 +870,8 @@ export async function create(ctx) {
       const windMs = wind * 6.0;
       const fogD = 0.013 + 0.02 * snowAmt;
       world.fog.density = fogD;
+      sky.material.uniforms.uTime.value = t;
+      placeTraffic(state.localTime || 0);
       for (const s of [snowV, snowP]) {
         const u = s.material.uniforms;
         u.uTime.value = t; u.uWind.value = windMs; u.uDensity.value = dens;
@@ -826,6 +881,7 @@ export async function create(ctx) {
       worldHalo.material.uniforms.uFogD.value = fogD;
       const haloI = 0.35 + 0.65 * snowAmt;
       worldHalo.material.uniforms.uI.value = haloI;
+      for (const hh of [headHalo, tailHalo]) { hh.material.uniforms.uFogD.value = fogD * 0.8; hh.material.uniforms.uI.value = 1; }
       physHalo.material.uniforms.uI.value = haloI * kit.smooth(0.3, 0.9, rv);
       snowPhys.value = kit.smooth(0.15, 0.85, rv);
       const lampOn = kit.smooth(0.2, 0.6, rv);

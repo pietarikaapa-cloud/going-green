@@ -188,6 +188,14 @@ export function constrain(p, bays) {
     const lx = Math.min(12.5, Math.max(-12.5, p.x - best.origin.x));
     p.x = best.origin.x + lx;
     p.z = Math.max(p.z, best.meta.walkLimitZ ?? -2);
+    // optional solid set pieces: meta.colliders = [{ x, z, w, d }] (bay-local boxes); push the visitor out (radius 0.35)
+    for (const c of best.meta.colliders || []) {
+      const dx = p.x - best.origin.x - c.x, dz = p.z - best.origin.z - c.z, hx = c.w / 2 + 0.35, hz = c.d / 2 + 0.35;
+      if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
+        if (hx - Math.abs(dx) < hz - Math.abs(dz)) p.x += (dx < 0 ? -1 : 1) * (hx - Math.abs(dx));
+        else p.z += (dz < 0 ? -1 : 1) * (hz - Math.abs(dz));
+      }
+    }
   }
   return p;
 }

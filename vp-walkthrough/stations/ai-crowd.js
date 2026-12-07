@@ -3,6 +3,20 @@
 // with an instanced crowd of slow walkers animated in a vertex shader.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loadTexture, loadGLTF } from '../js/assets.js';
+import { makePuffs, makeLitter } from './fx/particles.js';
+
+// sourced CC0 scans and models (Poly Haven), see assets/CREDITS.md
+const TX = (id, kind, repeat) => loadTexture(`assets/textures/${id}/${id}_${kind}_1k.jpg`, { srgb: kind === 'diff', repeat }).catch(() => null);
+const GL = (id) => loadGLTF(`assets/models/${id}/${id}_1k.gltf`).catch(() => null);
+// first mesh of a model with its node transform baked in (for instancing)
+function meshOf(g) {
+  if (!g) return null;
+  let m = null; g.scene.updateMatrixWorld(true);
+  g.scene.traverse((o) => { if (o.isMesh && !m) m = o; });
+  if (!m) return null;
+  return { geometry: m.geometry.clone().applyMatrix4(m.matrixWorld), material: m.material };
+}
 
 const FILM_SEED = 1042;
 
@@ -369,10 +383,16 @@ function crowdMaterial(uTime) {
 }
 
 // ---------------------------------------------------------------- create
-export function create(ctx) {
+export async function create(ctx) {
   const { kit, group, quality } = ctx;
   const HIGH = quality !== 'low';
   const R = ctx.rng(7301);
+  const [asD, asN, conN, debD, debN, stoveG, tyreG, bagG, boxG] = await Promise.all([
+    TX('asphalt_02', 'diff', [4, 4]), TX('asphalt_02', 'nor_gl', [4, 4]), TX('dirty_concrete', 'nor_gl', [16, 18]),
+    TX('concrete_debris', 'diff', [1, 1]), TX('concrete_debris', 'nor_gl', [1, 1]),
+    GL('barrel_stove'), GL('old_tyre'), GL('trashbag'), GL('cardboard_box_01'),
+  ]);
+  const stove = meshOf(stoveG), tyreM = meshOf(tyreG), bagM = meshOf(bagG), boxM = meshOf(boxG);
 
   const vol = kit.makeLEDVolume({ revealMode: 'diffusion' });
   // the black rubber kick would draw a line through the floor-to-wall blend; our floor dressing replaces it
@@ -409,11 +429,12 @@ export function create(ctx) {
 
   // ---------- ground: road + sidewalks ----------
   const asphalt = asphaltTextures(kit, 501);
-  const roadMat = new THREE.MeshStandardMaterial({ map: asphalt.map, roughnessMap: asphalt.rough, roughness: 1, metalness: 0, color: 0xb8b0a4, envMapIntensity: 1.2 });
+  const roadMat = new THREE.MeshStandardMaterial({ map: asD || asphalt.map, normalMap: asN, roughnessMap: asphalt.rough, roughness: 1, metalness: 0, color: asD ? 0x8e887e : 0xb8b0a4, envMapIntensity: 1.2 });
   const roadGeo = new THREE.PlaneGeometry(24, 420, 1, 1); roadGeo.rotateX(-Math.PI / 2); roadGeo.translate(0, 0, -200);
   W.add(new THREE.Mesh(uvFromXZ(roadGeo, 12), roadMat));
   const pave = pavingTexture(kit, 77);
   const paveMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.92, roughnessMap: kit.noiseTexture(256, 5), color: 0xc8beb0, envMapIntensity: 0.6 });
+  const conN2 = conN && conN.clone(); if (conN2) { conN2.repeat.set(2, 2); conN2.needsUpdate = true; paveMat.normalMap = conN2; }
   const swGeos = [];
   for (const s of [-1, 1]) {
     const g = new THREE.BoxGeometry(6.2, 0.12, 420); g.translate(s * 9.1, 0.06, -200); swGeos.push(uvFromXZ(g, 6));
@@ -423,7 +444,8 @@ export function create(ctx) {
 
   // ---------- buildings: one merged geometry ----------
   const fac = facadeTextures(kit, 9090);
-  const bMat = new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 1.1, vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.25 });
+  const bMat = new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 1.1, vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.25, normalMap: conN });
+  bMat.normalScale.set(1.6, 1.6); // weathered, stained concrete relief from the scan
   const bGeos = [], pGeos = [], fGeos = [];
   const roofUV = [2 / 1024, 1 - 3 / 1024];
   function box(cx, cy, cz, w, h, d, uOff, tint, plain = false, far = cz < -150) {
@@ -526,7 +548,8 @@ export function create(ctx) {
   W.add(cars);
 
   // rubble (virtual): heaps along the kerbs, at building bases and right behind the wall base
-  const rubbleMat = new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, map: kit.mat.concrete.map, bumpMap: kit.noiseTexture(128, 3), bumpScale: 2, envMapIntensity: 0.3 });
+  const rubbleMat = debD ? new THREE.MeshStandardMaterial({ color: 0xb0a89c, roughness: 0.95, map: debD, normalMap: debN, envMapIntensity: 0.3 })
+    : new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, map: kit.mat.concrete.map, bumpMap: kit.noiseTexture(128, 3), bumpScale: 2, envMapIntensity: 0.3 });
   const rockG = rockGeometry(kit.rng(4), 1);
   const nR = HIGH ? 520 : 260;
   const rubble = new THREE.InstancedMesh(rockG, rubbleMat, nR);
@@ -549,7 +572,7 @@ export function create(ctx) {
   const fireSpots = [[-4.2, -19], [8.0, -33], [-8.4, -51], [2.2, -71], [-1.5, -118]];
   const drumG = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 14, 1, true);
   drumG.translate(0, 0.44, 0);
-  const drums = new THREE.InstancedMesh(drumG, drumMat, fireSpots.length);
+  const drums = stove ? new THREE.InstancedMesh(stove.geometry, stove.material, fireSpots.length) : new THREE.InstancedMesh(drumG, drumMat, fireSpots.length);
   const flames = [];
   const flameGeo = new THREE.PlaneGeometry(1, 1.6); flameGeo.translate(0, 0.8, 0);
   fireSpots.forEach(([x, z], i) => {
@@ -560,6 +583,30 @@ export function create(ctx) {
     const f = new THREE.Mesh(flameGeo, fm); f.position.set(x, y0 + 0.82, z); f.frustumCulled = false; W.add(f); flames.push(f);
   });
   W.add(drums);
+
+  // dumped rubbish: bin bags, soggy boxes and tyres along the kerbs (instanced scans)
+  const junk = [[bagM, 34, 0.9, 1.25], [boxM, 18, 0.8, 1.3], [tyreM, 10, 1.0, 1.0]];
+  junk.forEach(([jm, n, s0, s1], ji) => {
+    if (!jm) return;
+    const im = new THREE.InstancedMesh(jm.geometry, jm.material, n);
+    for (let i = 0; i < n; i++) {
+      const sd = R() < 0.5 ? -1 : 1;
+      const x = sd * (5.6 + R() * (ji === 2 ? 0.6 : 1.6)), z = -12 - Math.pow(R(), 1.3) * 110;
+      const sc = s0 + R() * (s1 - s0);
+      if (ji === 2) E.set(Math.PI / 2 + (R() - 0.5) * 0.3, R() * 6, 0); else E.set((R() - 0.5) * 0.3, R() * 6, (R() - 0.5) * 0.3);
+      Q.setFromEuler(E);
+      M.compose(V.set(x, (Math.abs(x) > 6 ? 0.12 : 0) + (ji === 2 ? 0.08 : ji === 1 ? 0.15 * sc : 0), z), Q, S.set(sc, sc, sc)); im.setMatrixAt(i, M);
+    }
+    W.add(im);
+  });
+
+  // steam from street grates and a broken main, wind-blown paper litter (analytic in time)
+  const steam = makePuffs([new THREE.Vector3(1.6, 0, -24), new THREE.Vector3(-6.6, 0.12, -41), new THREE.Vector3(4.2, 0, -57), new THREE.Vector3(-2.0, 0, -86)],
+    { per: 7, period: 6.5, rise: 0.75, drift: [0.35, 0.05], grow: 3.2, size: 1.3, color: 0x9a8f7c, opacity: 0.32 });
+  W.add(steam.points);
+  const litter = makeLitter({ count: HIGH ? 90 : 45, box: [-10, 0, -48, 10, 3, -11.8], wind: [1.5, -0.25], lift: 1.6, size: 0.26, seed: 21,
+    colors: [0xcfc7b4, 0xa79c86, 0x6b655b, 0xe2dccd, 0x8a7a5a] });
+  W.add(litter.mesh);
 
   // hanging cables across the street (catenaries), merged
   const cableGeos = [];
@@ -709,7 +756,7 @@ export function create(ctx) {
   vol.setSpill(0xd08a4c, 34);
 
   // ================================================================ physical stage
-  const physAsphalt = new THREE.MeshStandardMaterial({ map: asphalt.map, roughnessMap: asphalt.rough, roughness: 1, color: 0x9a948a, metalness: 0, envMap: W.environment || null, envMapIntensity: 0.7 });
+  const physAsphalt = new THREE.MeshStandardMaterial({ map: asD || asphalt.map, normalMap: asN, roughnessMap: asphalt.rough, roughness: 1, color: asD ? 0x7a756c : 0x9a948a, metalness: 0, envMap: W.environment || null, envMapIntensity: 0.7 });
   const rp = kit.rng(66);
   const patchG = new THREE.ShapeGeometry(arcPatchShape(-10.6, 10.6, 1.3, 0.5, rp), 1);
   patchG.rotateX(-Math.PI / 2); patchG.translate(0, 0.006, 0);
@@ -723,7 +770,7 @@ export function create(ctx) {
   }
 
   // physical rubble, bricks and trash, concentrated at the floor-to-wall seam and along the kerbs
-  const physRubbleMat = new THREE.MeshStandardMaterial({ color: 0x8c867c, roughness: 0.95, map: kit.mat.concrete.map, bumpMap: kit.noiseTexture(128, 13), bumpScale: 1.5, envMap: W.environment || null, envMapIntensity: 0.3 });
+  const physRubbleMat = new THREE.MeshStandardMaterial({ color: debD ? 0xb0a89c : 0x8c867c, roughness: 0.95, map: debD || kit.mat.concrete.map, normalMap: debN, bumpMap: debD ? null : kit.noiseTexture(128, 13), bumpScale: 1.5, envMap: W.environment || null, envMapIntensity: 0.3 });
   const nPR = HIGH ? 150 : 90;
   const pr = new THREE.InstancedMesh(rockGeometry(kit.rng(9), 1), physRubbleMat, nPR);
   let iPR = 0;
@@ -756,7 +803,13 @@ export function create(ctx) {
   const slab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.9), physRubbleMat);
   slab.position.set(-5.0, 0.28, -6.9); slab.rotation.set(0.1, 0.5, 0.32); group.add(slab);
   const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.1, 10, 24), new THREE.MeshStandardMaterial({ color: 0x161514, roughness: 0.88 }));
-  tyre.position.set(2.4, 0.1, -4.4); tyre.rotation.x = -Math.PI / 2 + 0.08; group.add(tyre);
+  tyre.position.set(2.4, 0.1, -4.4); tyre.rotation.x = -Math.PI / 2 + 0.08;
+  if (tyreG) { const ty = tyreG.scene; ty.position.set(2.4, 0.085, -4.4); ty.rotation.set(-Math.PI / 2 + 0.08, 0, 0.4); group.add(ty); } else group.add(tyre);
+  // real bin bags and a split box dumped against the kerb (they match the virtual ones)
+  if (bagG) for (const [x, z, r, sc] of [[-5.3, -3.6, 0.4, 1.05], [-5.8, -4.3, 2.1, 0.92], [-4.9, -4.5, 4.0, 0.8], [5.4, -6.2, 1.2, 1.0]]) {
+    const b = (x === -5.3 ? bagG : { scene: bagG.scene.clone() }).scene; b.position.set(x, 0, z); b.rotation.y = r; b.scale.setScalar(sc); b.traverse((o) => { if (o.isMesh) o.castShadow = true; }); group.add(b);
+  }
+  if (boxG) for (const [x, z, r] of [[-4.6, -3.9, 0.6], [5.9, -5.5, 2.3]]) { const b = boxG.scene.clone(); b.position.set(x, 0.17, z); b.rotation.set(0.05, r, 0.12); group.add(b); }
   const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8), metalMat);
   signPole.position.set(7.4, 0.17, -4.0); signPole.rotation.set(0, 0.4, Math.PI / 2 - 0.06); group.add(signPole);
 
@@ -770,8 +823,12 @@ export function create(ctx) {
   });
   rustTex.wrapS = THREE.RepeatWrapping;
   const pDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.45, map: rustTex, side: THREE.DoubleSide }));
-  pDrum.position.set(DX, 0.44, DZ); group.add(pDrum);
-  for (const y of [0.3, 0.6]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.012, 6, 28), pDrum.material); ring.rotation.x = Math.PI / 2; ring.position.set(DX, y, DZ); group.add(ring); }
+  pDrum.position.set(DX, 0.44, DZ);
+  if (stoveG) { const st = stoveG.scene; st.position.set(DX, 0, DZ); st.rotation.y = 0.7; st.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } }); group.add(st); }
+  else {
+    group.add(pDrum);
+    for (const y of [0.3, 0.6]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.012, 6, 28), pDrum.material); ring.rotation.x = Math.PI / 2; ring.position.set(DX, y, DZ); group.add(ring); }
+  }
   const pFlameMat = new THREE.ShaderMaterial({ vertexShader: flameVert, fragmentShader: flameFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uSeed: { value: 3.7 }, uAmp: { value: 0 }, uScale: { value: 0.7 } } });
   const pFlame = new THREE.Mesh(flameGeo, pFlameMat); pFlame.position.set(DX, 0.85, DZ); pFlame.frustumCulled = false; group.add(pFlame);
@@ -953,6 +1010,7 @@ export function create(ctx) {
       if (vol.reveal <= 0.001 && !state.active) return;
       uTime.value = t;
       skyMat.uniforms.uTime.value = T;
+      steam.update(T); litter.update(T);
       updateCrowd(t, count);
       fireL.intensity = 30 * fire(0.4);
       neonL.intensity = 26 * (0.8 + 0.2 * neonFlick(neonMeshes[0].seed));

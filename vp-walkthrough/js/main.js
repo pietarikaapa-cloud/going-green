@@ -6,6 +6,7 @@ import { makeKit, rng, ease } from './kit.js';
 import { createWalker } from './walk.js';
 import { createHotspots } from './hotspots.js';
 import { buildTimeline } from './film.js';
+import { createUI, prepareStageCtx, collectStage, preUpdate, postUpdate, setWalking, timecode } from './ui.js';
 
 export const STATION_FILES = ['lapland', 'snow-street', 'ai-crowd', 'flood', 'led-lighting', 'ai-impacts'];
 
@@ -16,7 +17,10 @@ const $ = (id) => document.getElementById(id);
 
 async function loadFonts() {
   try {
-    await Promise.all(['600 20px "Schibsted Grotesk"', '800 20px "Schibsted Grotesk"', '400 20px "IBM Plex Mono"'].map((f) => document.fonts.load(f)));
+    await Promise.all(['500 20px "Barlow Condensed"', '600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', '800 20px "Barlow Condensed"',
+      '400 20px "Newsreader"', 'italic 400 20px "Newsreader"', '500 20px "Newsreader"',
+      // legacy names still used by canvas signage (aliased to Barlow Condensed in css/app.css)
+      '600 20px "Schibsted Grotesk"', '700 20px "Schibsted Grotesk"', '400 20px "IBM Plex Mono"'].map((f) => document.fonts.load(f)));
   } catch (e) { /* fallback fonts are fine */ }
 }
 
@@ -46,6 +50,7 @@ async function boot() {
 
   // create stations
   const uiHosts = [];
+  const regs = []; // per-stage UI registry (js/ui.js): LED volumes, cinema camera, fixtures, layer switches
   const bays = await Promise.all(studio.bays.map(async (bay, i) => {
     const group = new THREE.Group();
     group.position.copy(bay.origin);
@@ -54,9 +59,11 @@ async function boot() {
     uiHosts.push(controls);
     const ctx = { THREE, group, origin: bay.origin.clone(), rng, quality, renderer: engine.renderer, ui: { controls } };
     ctx.kit = makeKit(ctx);
+    regs[i] = prepareStageCtx(ctx);
     let inst = { update() {} };
     // create() may be async (stations await sourced textures/models from js/assets.js)
     try { inst = (await mods[i].create(ctx)) || inst; } catch (err) { console.error(`Station ${metas[i].id} create() failed`, err); }
+    collectStage({ group }, regs[i]);
     return Object.assign(bay, { group, inst, ctx, reveal: 0, revealTarget: 0, enteredAt: 0, visited: false });
   }));
   scene.updateMatrixWorld(true);
@@ -68,7 +75,11 @@ async function boot() {
   });
 
   const timeline = buildTimeline(metas);
-  const hotspots = createHotspots($('hotspots'), camera, { onProgress: () => updatePanelScore() });
+  const hotspots = createHotspots($('hotspots'), camera, {
+    onProgress: () => updatePanelScore(),
+    onAnswer: (a) => { if (!ui) return; if (a.correct) ui.addScore(1); ui.toast(a.correct ? `<b>Correct · +1</b>${a.h.label}` : `<b>Not quite</b>${a.h.label}: read why in the card.`, a.correct ? 'ok' : 'no', 2400); },
+  });
+  let ui = null; // walkthrough UI (js/ui.js), created below in interactive mode
 
   let W = 1, H = 1;
   function resize() {
@@ -91,7 +102,7 @@ async function boot() {
       const near = Math.abs(camera.position.x - b.origin.x) < 46;
       if (!near && i !== activeIndex) return;
       const state = { time, dt, reveal: b.reveal, localTime: localTimes[i] ?? 0, mode, camera, active: i === activeIndex };
-      try { b.inst.update(state); } catch (err) { if (!b.err) console.error(`Station ${metas[i].id} update() failed`, err); b.err = true; }
+      try { preUpdate(regs[i]); b.inst.update(state); postUpdate(regs[i]); } catch (err) { if (!b.err) console.error(`Station ${metas[i].id} update() failed`, err); b.err = true; }
     });
   }
 
@@ -101,15 +112,26 @@ async function boot() {
   function drawOverlays(t) {
     const caps = timeline.captionsAt(t).map((c) => c.text);
     const key = caps.join('|');
-    if (key !== lastCap) { capEl.innerHTML = caps.map((c) => `<p>${c}</p>`).join(''); lastCap = key; }
+    if (key !== lastCap) { capEl.innerHTML = caps.map((c) => `<p><span>${c}</span></p>`).join(''); lastCap = key; }
     const tt = timeline.titlesAt(t)[0];
     const tkey = tt ? tt.title : '';
     if (tkey !== lastTitle) {
       lastTitle = tkey;
       titleEl.hidden = !tt;
-      if (tt) titleEl.innerHTML = `<span class="tc-n">${tt.number > 0 ? 'STAGE ' + String(tt.number).padStart(2, '0') : tt.number < 0 ? 'STAGE 2 · NEXT' : 'A FILM ABOUT VIRTUAL PRODUCTION'}</span><span class="tc-t">${tt.title}</span><span class="tc-s">${tt.subtitle || ''}</span>`;
+      // clapper-slate title card: sticks, a row of slate fields, the title and a subtitle
+      if (tt) {
+        const fields = tt.number > 0 ? [`Scene ${String(tt.number).padStart(2, '0')}`, 'Take 1', 'The Sustainable Set']
+          : tt.number < 0 ? ['Next', 'Stage 2', 'Footprint'] : ['Prod.', 'A film about virtual production'];
+        titleEl.innerHTML = `<div class="tc-sticks"></div><div class="tc-board"><div class="tc-n">${fields.map((f) => `<span>${f}</span>`).join('')}</div><div class="tc-t">${tt.title}</div><div class="tc-s">${tt.subtitle || ''}</div></div>`;
+      }
     }
+    // on-screen display in the letterbox bars: scene slug and timecode (a pure function of film time)
+    const ai = timeline.activeAt(t), m = metas[ai];
+    const scene = m ? `SC ${String(m.number).padStart(2, '0')} · ${m.title.toUpperCase()}` : '';
+    if (osd.scene.textContent !== scene) osd.scene.textContent = scene;
+    osd.tc.innerHTML = `<b>●</b>${timecode(t)}`;
   }
+  const osd = { scene: $('osd-scene'), tc: $('osd-tc') };
 
   function filmFrame(t, dt) {
     const { pos, look } = timeline.camAt(t);
@@ -145,32 +167,43 @@ async function boot() {
   const walker = createWalker(camera, canvas, bays);
   camera.position.set(...START.pos);
   walker.lookAt(new THREE.Vector3(...START.look));
+  ui = createUI({ camera, walker, hotspots, bays, metas, regs, baseFov: camera.fov });
+  const pad2 = (n) => String(n).padStart(2, '0');
 
-  // intro list + station bar
-  $('intro-stations').innerHTML = metas.map((m) => `<li><b>${String(m.number).padStart(2, '0')}</b><span><strong>${m.title}</strong>, ${m.subtitle || ''}</span></li>`).join('');
-  $('stations').innerHTML = metas.map((m, i) => `<button type="button" data-i="${i}"><b>${m.number}</b>${m.title}</button>`).join('') + '<button type="button" data-i="end"><b>→</b>Next stage</button>';
+  // intro slate + stage strip
+  $('intro-count').textContent = pad2(metas.length);
+  $('intro-maxkey').textContent = String(Math.min(9, metas.length));
+  $('intro-stations').innerHTML = metas.map((m) => `<li><b>${pad2(m.number)}</b><span><strong>${m.title}</strong><span>${m.subtitle || ''}</span></span></li>`).join('');
+  $('stations').innerHTML = metas.map((m, i) => `<button type="button" data-i="${i}" aria-label="Stage ${m.number}: ${m.title}"><b>SC ${pad2(m.number)}</b><span>${m.title}</span><i></i></button>`).join('')
+    + '<button type="button" data-i="end"><b>Next</b><span>Count the cost</span></button>';
 
   let mode = 'menu';
   let filmT = 0, filmPaused = false;
-  let identify = true;
   let current = null;
-  let time = 0;
+  let time = 0, walkStart = 0;
 
   function show(id, on) { $(id).hidden = !on; }
   // where the visitor was when they left the walk (menu, film, end), so they come back to the same spot
   let savedPose = null;
   function leaveWalk() {
-    if (mode === 'walk') savedPose = { pos: camera.position.clone(), look: camera.getWorldDirection(new THREE.Vector3()).add(camera.position) };
-    walker.stop(); hotspots.closeCard();
+    if (mode === 'walk') {
+      if (ui.camView) ui.exitCamView();
+      savedPose = { pos: camera.position.clone(), look: camera.getWorldDirection(new THREE.Vector3()).add(camera.position) };
+    }
+    ui.stopSpot();
+    walker.stop(); walker.enabled = true; hotspots.closeCard();
+    setWalking(false); ui.resetProjection(W, H);
   }
   function startWalk() {
     const p = savedPose || { pos: new THREE.Vector3(...START.pos), look: new THREE.Vector3(...START.look) };
     if (p.pos.x > HALL.maxX - 8 && p.pos.z > 9) { p.pos.x = HALL.maxX - 10; p.look.set(HALL.maxX - 42, 1.9, p.pos.z); } // not straight back into the exit
-    camera.position.copy(p.pos).setY(1.65); walker.lookAt(p.look); walker.stop();
-    mode = 'walk'; show('intro', false); show('end', false); show('hud', true); show('filmbar', false); show('letterbox', false);
+    camera.position.copy(p.pos).setY(1.65); walker.lookAt(p.look); walker.stop(); walker.enabled = true;
+    mode = 'walk'; setWalking(true); walkStart = time;
+    show('intro', false); show('end', false); show('hud', true); show('filmbar', false); show('letterbox', false);
     capEl.innerHTML = ''; lastCap = ''; titleEl.hidden = true; lastTitle = '';
     hotspots.setMode('quiz'); hotspots.setBay(null); current = null;
-    $('hotspots').hidden = !identify;
+    show('panel', true); ui.enterBay(null);
+    $('hotspots').hidden = !ui.markers;
   }
   function startFilm() {
     leaveWalk();
@@ -186,69 +219,47 @@ async function boot() {
     capEl.innerHTML = ''; titleEl.hidden = true; lastCap = ''; lastTitle = '';
     $('end-score').innerHTML = metas.map((m) => {
       const p = hotspots.progress(m);
-      return `<span>${String(m.number).padStart(2, '0')} ${m.title}: ${p.done ? `${p.right}/${p.total} identified correctly` : 'not tried yet'}</span>`;
+      return `<span><b>${pad2(m.number)} ${m.title}</b><em>${p.done ? `${p.right}/${p.total} correct` : 'not tried'}</em></span>`;
     }).join('');
+    $('btn-back').focus();
   }
 
   $('btn-walk').addEventListener('click', startWalk);
   $('btn-film').addEventListener('click', startFilm);
   $('btn-back').addEventListener('click', startWalk);
   $('btn-menu').addEventListener('click', () => { leaveWalk(); mode = 'menu'; show('hud', false); show('intro', true); $('btn-walk').focus(); });
-  $('btn-identify').addEventListener('click', (e) => {
-    identify = !identify; e.currentTarget.setAttribute('aria-pressed', identify); e.currentTarget.textContent = `Identify: ${identify ? 'on' : 'off'}`;
-    $('hotspots').hidden = !identify; hotspots.closeCard();
-  });
   $('btn-film-exit').addEventListener('click', startWalk);
   $('btn-film-pause').addEventListener('click', (e) => { filmPaused = !filmPaused; e.currentTarget.textContent = filmPaused ? 'Play' : 'Pause'; });
   $('film-scrub').addEventListener('input', (e) => { filmT = +e.target.value; });
 
+  // glide to a stage: quicker than walking, ~1.3 s for a hop next door, at most ~4.5 s across the hall
+  const glideSecs = (x) => Math.min(4.5, 1.3 + Math.abs(camera.position.x - x) / 42);
+  function glideToStage(i) {
+    if (ui.camView) ui.exitCamView();
+    if (i === 'end') { walker.glideTo([HALL.maxX - 4, 1.65, 12.5], [HALL.maxX, 2, 12.5], glideSecs(HALL.maxX - 4)); return; }
+    const o = bays[i].origin;
+    walker.glideTo([o.x, 1.65, 5.5], [o.x, 2.4, -10], glideSecs(o.x));
+  }
   $('stations').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    // glide time grows with distance (corridor route), 2 s for a short hop up to 8 s across the hall
-    const secs = (x) => Math.min(8, 2 + Math.abs(camera.position.x - x) / 25);
-    if (b.dataset.i === 'end') { walker.glideTo([HALL.maxX - 4, 1.65, 12.5], [HALL.maxX, 2, 12.5], secs(HALL.maxX - 4)); return; }
-    const i = +b.dataset.i;
-    const o = bays[i].origin;
-    walker.glideTo([o.x, 1.65, 5.5], [o.x, 2.4, -10], secs(o.x));
+    glideToStage(b.dataset.i === 'end' ? 'end' : +b.dataset.i);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (mode !== 'walk' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest?.('input,textarea,select,.hs-card')) return;
+    const n = +e.key;
+    if (n >= 1 && n <= Math.min(9, bays.length)) { e.preventDefault(); glideToStage(n - 1); }
   });
 
-  $('btn-collapse').addEventListener('click', (e) => {
-    const c = $('panel').classList.toggle('collapsed');
-    e.currentTarget.textContent = c ? 'Show info' : 'Hide info'; e.currentTarget.setAttribute('aria-expanded', String(!c));
-  });
-  if (window.innerWidth < 640) { $('panel').classList.add('collapsed'); $('btn-collapse').textContent = 'Show info'; $('btn-collapse').setAttribute('aria-expanded', 'false'); }
-
-  // reveal toggle
-  $('btn-bare').addEventListener('click', () => { if (current) current.revealTarget = 0; syncToggle(); });
-  $('btn-world').addEventListener('click', () => { if (current) current.revealTarget = 1; syncToggle(); });
-  function syncToggle() {
-    const on = current && current.revealTarget > 0.5;
-    $('btn-bare').setAttribute('aria-pressed', !on); $('btn-world').setAttribute('aria-pressed', !!on);
-  }
-
-  function updatePanelScore() {
-    if (!current) return;
-    const p = hotspots.progress(current.meta);
-    $('p-score').textContent = p.total ? `Identified ${p.done} of ${p.total} · ${p.right} correct` : '';
-    const btn = $('stations').querySelector(`[data-i="${current.index}"]`);
-    if (btn) btn.classList.toggle('done', p.total > 0 && p.done === p.total);
-  }
+  function updatePanelScore() { ui?.updateScore(current); }
 
   function enterBay(b) {
     current = b;
-    $('stations').querySelectorAll('button').forEach((x) => x.setAttribute('aria-current', String(x.dataset.i == (b ? b.index : -1))));
     hotspots.setBay(b);
-    show('panel', !!b);
+    ui.enterBay(b, b ? uiHosts[b.index] : null);
     if (!b) return;
-    const m = b.meta;
-    $('p-eyebrow').textContent = `Stage ${String(m.number).padStart(2, '0')}`;
-    $('p-title').textContent = m.title; $('p-sub').textContent = m.subtitle || '';
-    $('p-summary').textContent = m.summary || '';
-    $('p-benefits').innerHTML = (m.benefits || []).map((x) => `<li>${x}</li>`).join('');
-    $('p-tools').innerHTML = (m.tools || []).map((x) => `<li>${x}</li>`).join('');
-    const host = $('p-controls'); host.replaceChildren(uiHosts[b.index]);
-    if (!b.visited) { b.visited = true; b.enteredAt = time; setTimeout(() => { if (current === b && b.revealTarget === 0) { b.revealTarget = 1; syncToggle(); } }, 1400); }
-    syncToggle(); updatePanelScore();
+    if (!b.visited) { b.visited = true; b.enteredAt = time; setTimeout(() => { if (current === b && b.revealTarget === 0) b.revealTarget = 1; }, 1200); }
+    updatePanelScore();
   }
 
   // touch pad
@@ -259,9 +270,9 @@ async function boot() {
   });
 
   const clock = new THREE.Clock();
-  $('loading').textContent = 'Ready.';
+  $('loading').textContent = 'Ready. Doors open.';
   $('btn-walk').disabled = false; $('btn-film').disabled = false;
-  window.__app = { bays, timeline, walker, startFilm, startWalk, camera, setFilmTime: (t) => { filmT = t; } };
+  window.__app = { bays, timeline, walker, startFilm, startWalk, camera, ui, hotspots, regs, glideToStage, setFilmTime: (t) => { filmT = t; } };
 
   function loop() {
     const dt = Math.min(0.05, clock.getDelta());
@@ -272,6 +283,7 @@ async function boot() {
       else {
         filmFrame(filmT, dt);
         $('film-scrub').value = filmT.toFixed(1);
+        $('film-scrub').style.setProperty('--p', `${(filmT / timeline.duration) * 100}%`);
         $('film-time').textContent = `${Math.floor(filmT / 60)}:${String(Math.floor(filmT % 60)).padStart(2, '0')}`;
       }
     } else {
@@ -284,13 +296,16 @@ async function boot() {
       if (mode === 'walk' && b !== current) enterBay(b);
       if (mode === 'walk' && camera.position.x > HALL.maxX - 6 && camera.position.z > 9) showEnd();
       bays.forEach((x) => {
-        const sp = dt / 3.5; // seconds for a full transform
+        // the fader drives the stage directly while dragged; the buttons and the auto-reveal take ~2.4 s
+        const sp = dt / (x.revealFast ? 0.3 : 2.4);
         x.reveal += Math.max(-sp, Math.min(sp, x.revealTarget - x.reveal));
       });
       const ai = current ? current.index : -1;
+      let occ = [];
+      if (mode === 'walk') occ = ui.frame(dt, time - walkStart, W, H);
       updateStations(time, dt, 'walk', ai, bays.map((x) => time - x.enteredAt));
       engine.render(time);
-      hotspots.update(W, H, mode === 'walk' && identify, 0);
+      hotspots.update(W, H, mode === 'walk' && ui.markers, 0, occ);
     }
     requestAnimationFrame(loop);
   }

@@ -4,6 +4,26 @@
 // used both on the wall (virtual world) and in the bay, so the two surfaces meet at the wall.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { loadTexture, loadGLTF } from '../js/assets.js';
+
+// sourced CC0 scans and models (Poly Haven), see assets/CREDITS.md
+const TX = (id, kind, repeat) => loadTexture(`assets/textures/${id}/${id}_${kind}_1k.jpg`, { srgb: kind === 'diff', repeat }).catch(() => null);
+
+// rain-soaked look: everything darkens and turns glossy, most of all just above the rising waterline
+function addWet(m, U) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uWetL = U.uWetL; sh.uniforms.uWetR = U.uWetR;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWetY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vWetY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWetY; uniform float uWetL, uWetR;')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float wetK = max(uWetR * (0.55 + 0.45 * smoothstep(1.2, 0.0, vWetY)), smoothstep(uWetL + 0.45, uWetL + 0.02, vWetY) * step(-1.5, uWetL));
+        diffuseColor.rgb *= mix(1.0, 0.5, wetK);
+        roughnessFactor = mix(roughnessFactor, roughnessFactor * 0.25 + 0.06, wetK);`);
+  };
+  m.customProgramCacheKey = () => 'flood-wet';
+  return m;
+}
 
 export const meta = {
   id: 'flood', number: 4,
@@ -18,6 +38,8 @@ export const meta = {
   ],
   tools: ['LED volume', 'Real-time engine scene', 'Real-time water and rain shaders', 'Offline fluid simulation (render farm)', 'AI image model (facade textures)', 'Camera tracking'],
   walkLimitZ: -2,
+  // the demountable flood barrier is solid; the crew gap in the middle is the way in (bay-local boxes)
+  colliders: [{ x: -7.35, z: 7.3, w: 13.1, d: 0.3 }, { x: 7.35, z: 7.3, w: 13.1, d: 0.3 }],
   hotspots: [
     { id: 'town', label: 'Riverside high street', kind: 'virtual', pos: [-6.6, 4.6, -7.4],
       text: 'The shops, the bridge, the church and the storm sky are a real-time 3D scene on the LED wall. No town had to be closed or flooded.' },
@@ -271,8 +293,9 @@ const skyVert = /* glsl */`
   varying vec3 vDir;
   void main() { vDir = position; gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0); }`;
 const skyFrag = /* glsl */`
-  uniform float uTime, uFlash, uStorm;
+  uniform float uTime, uFlash, uStorm, uHasPlate;
   uniform vec3 uTop, uHor, uFlashDir;
+  uniform sampler2D uPlate;
   varying vec3 vDir;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vnoise(vec2 p) {
@@ -292,6 +315,16 @@ const skyFrag = /* glsl */`
     vec3 lightC = base * 1.25 + vec3(0.012, 0.013, 0.016);
     vec3 darkC = base * 0.42;
     vec3 col = mix(lightC, darkC, dens);
+    if (uHasPlate > 0.5) {
+      // photographed storm cloud deck (Poly Haven backplate), graded down to the storm palette, drifting with the wind
+      float u = atan(d.x, -d.z) / 6.2831853 + 0.5 + t * 0.0012;
+      float v = 1.0 - (90.0 - degrees(asin(clamp(d.y, -1.0, 1.0)))) / 99.0;
+      vec3 p = texture2D(uPlate, vec2(u, clamp(v, 0.002, 0.998))).rgb;
+      float lum = dot(p, vec3(0.3, 0.55, 0.15));
+      vec3 graded = mix(darkC, lightC * 1.35, smoothstep(0.08, 0.55, lum)) * (0.7 + 0.6 * lum);
+      col = mix(col, graded, 0.75 * smoothstep(0.0, 0.12, h));
+      dens = mix(dens, 1.0 - smoothstep(0.1, 0.5, lum), 0.6);
+    }
     // undersides catch a little light near the horizon, low scud
     col = mix(col, uHor * 1.05, smoothstep(0.18, 0.0, h) * 0.75);
     // lightning: lights the cloud mass around the strike, and the whole sky a bit
@@ -482,11 +515,19 @@ function drawFacade(c, ox, oy, W, H, ppm, style, shop, layer, rr, upper = true) 
 }
 
 // ---------------------------------------------------------------- create
-export function create(ctx) {
+export async function create(ctx) {
   const { kit, group } = ctx;
   const low = ctx.quality === 'low';
   const origin = ctx.origin.clone();
   const rnd = ctx.rng(4040);
+  const CR = 4 / 2.4; // cobble scan covers 2.4 m; the floor UVs are in 4 m tiles
+  const [cobD, cobN, skyPlate, crateGL, woodCrateGL] = await Promise.all([
+    TX('cobblestone_floor_001', 'diff', [CR, CR]), TX('cobblestone_floor_001', 'nor_gl', [CR, CR]),
+    loadTexture('assets/hdri/kloppenheim_07_puresky/kloppenheim_07_puresky_2k_sky.jpg', { srgb: true, wrap: false }).catch(() => null),
+    loadGLTF('assets/models/plastic_crate_01/plastic_crate_01_1k.gltf').catch(() => null),
+    loadGLTF('assets/models/wooden_crate_01/wooden_crate_01_1k.gltf').catch(() => null),
+  ]);
+  const WET = { uWetL: { value: -3 }, uWetR: { value: 0 } };
 
   const vol = kit.makeLEDVolume({ revealMode: 'panels', radius: 11, arcDeg: 150, height: 7, center: [0, 0, 1], ceiling: true, ceilingHeight: 7.2 });
   const W = vol.world;
@@ -522,14 +563,17 @@ export function create(ctx) {
   const flashW = new THREE.DirectionalLight(0xdfe8ff, 0); flashW.position.set(0, 60, -80); W.add(flashW);
 
   // ---------- sky dome
-  const skyU = { uTime: { value: 0 }, uFlash: { value: 0 }, uStorm: { value: 1 }, uTop: { value: SKY_TOP }, uHor: { value: SKY_HOR }, uFlashDir: { value: new THREE.Vector3(0, 0, -1) } };
+  const skyU = { uTime: { value: 0 }, uFlash: { value: 0 }, uStorm: { value: 1 }, uTop: { value: SKY_TOP }, uHor: { value: SKY_HOR }, uFlashDir: { value: new THREE.Vector3(0, 0, -1) },
+    uPlate: { value: skyPlate }, uHasPlate: { value: skyPlate ? 1 : 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({ uniforms: skyU, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false }));
   sky.renderOrder = -10; W.add(sky);
 
   // ---------- paving (shared layout for the bay floor and the virtual quay)
   const pav = pavingTextures();
-  const pavingMat = new THREE.MeshStandardMaterial({ map: pav.map, roughnessMap: pav.rough, bumpMap: pav.bump, bumpScale: 0.6, roughness: 0.8, metalness: 0, color: 0x9a968e, envMapIntensity: 0.9 });
+  const pavingMat = cobD ? new THREE.MeshStandardMaterial({ map: cobD, normalMap: cobN, roughnessMap: pav.rough, roughness: 0.95, metalness: 0, color: 0xb4ada2, envMapIntensity: 0.9 })
+    : new THREE.MeshStandardMaterial({ map: pav.map, roughnessMap: pav.rough, bumpMap: pav.bump, bumpScale: 0.6, roughness: 0.8, metalness: 0, color: 0x9a968e, envMapIntensity: 0.9 });
   const pavingMatW = pavingMat.clone();
+  addWet(pavingMat, WET); addWet(pavingMatW, WET);
   const quayG = planarUV(new THREE.PlaneGeometry(40, 96, 1, 1).rotateX(-Math.PI / 2).translate(-12, 0, -36), 4);
   W.add(new THREE.Mesh(quayG, pavingMatW));
 
@@ -544,7 +588,7 @@ export function create(ctx) {
     const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(25,30,20,0.25)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
   });
   stoneMap.repeat.set(1 / 4, 1 / 4);
-  const stoneMat = new THREE.MeshStandardMaterial({ map: stoneMap, color: 0x9b968a, roughness: 0.7, roughnessMap: kit.noiseTexture(128, 17), envMapIntensity: 0.6 });
+  const stoneMat = addWet(new THREE.MeshStandardMaterial({ map: stoneMap, color: 0x9b968a, roughness: 0.7, roughnessMap: kit.noiseTexture(128, 17), envMapIntensity: 0.6 }), WET);
 
   // ---------- river channel, embankments, far bank
   const mudMat = new THREE.MeshStandardMaterial({ color: 0x2a251d, roughness: 0.9 });
@@ -598,7 +642,7 @@ export function create(ctx) {
   const atlasEmi = makeTex(AT, AT, drawAtlas('emissive'));
   const atlasRough = makeTex(AT, AT, drawAtlas('rough'), false);
   [atlasMap, atlasEmi, atlasRough].forEach((t) => { t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; });
-  const facadeMat = new THREE.MeshStandardMaterial({ map: atlasMap, roughnessMap: atlasRough, roughness: 1, emissive: 0xffffff, emissiveMap: atlasEmi, emissiveIntensity: 1.0, envMapIntensity: 0.8 });
+  const facadeMat = addWet(new THREE.MeshStandardMaterial({ map: atlasMap, roughnessMap: atlasRough, roughness: 1, emissive: 0xffffff, emissiveMap: atlasEmi, emissiveIntensity: 1.0, envMapIntensity: 0.8 }), WET);
   const slateN = kit.noiseTexture(128, 5); slateN.repeat.set(0.2, 0.2);
   const slateMat = new THREE.MeshStandardMaterial({ color: 0x353a41, roughness: 0.62, roughnessMap: slateN, envMapIntensity: 0.7 });
 
@@ -726,12 +770,15 @@ export function create(ctx) {
   rainW.frustumCulled = false; rainW.renderOrder = 5; W.add(rainW);
 
   // ---------- debris (instanced, both scenes)
+  const firstMesh = (g, name) => { if (!g) return null; let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && (!m || o.name === name)) m = o; }); return m && { geometry: m.geometry.clone().applyMatrix4(m.matrixWorld).translate(0, -0.06, 0), material: m.material }; };
+  const crateMesh = firstMesh(crateGL);
   function debrisSet(scene, count, area, inside, matOpts) {
     const crateM = new THREE.MeshStandardMaterial({ color: 0x8a6d44, roughness: 0.8, map: kit.noiseTexture(64, 3), envMapIntensity: 0.5 });
     const bottleM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.85, envMapIntensity: 1.2 });
     const leafM = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide });
     Object.assign(crateM, matOpts); Object.assign(bottleM, matOpts); Object.assign(leafM, matOpts);
-    const crateG = new THREE.BoxGeometry(0.55, 0.3, 0.38);
+    let crateG = new THREE.BoxGeometry(0.55, 0.3, 0.38);
+    if (crateMesh) { crateG = crateMesh.geometry; Object.assign(crateM, { map: crateMesh.material.map, normalMap: crateMesh.material.normalMap, roughnessMap: crateMesh.material.roughnessMap, roughness: 1 }); }
     const bottleG = new THREE.CylinderGeometry(0.036, 0.036, 0.26, 8).rotateZ(Math.PI / 2);
     const leafG = new THREE.PlaneGeometry(0.09, 0.055).rotateX(-Math.PI / 2);
     const sets = [
@@ -752,12 +799,21 @@ export function create(ctx) {
     });
     return { items, meshes: sets.map((x) => x[0]) };
   }
+  // a few big wooden crates riding the flood in the street (scan)
+  const woodCrate = firstMesh(woodCrateGL, 'wooden_crate_01');
+  const bigCrates = [];
+  if (woodCrate) {
+    const spots = [[-4.5, -15], [3.0, -21], [-9.5, -29], [1.0, -38], [-6.0, -47]];
+    const im = new THREE.InstancedMesh(woodCrate.geometry, woodCrate.material, spots.length);
+    im.frustumCulled = false; W.add(im);
+    spots.forEach(([x, z], i) => bigCrates.push({ im, i, x, z, ph: i * 1.9, yaw: i * 0.8 }));
+  }
   const debrisW = debrisSet(W, low ? [6, 14, 60] : [12, 30, 140], [-16, 43, -70, 0], (x, z) => Math.hypot(x, z - 1) > 12 && !(x > 4 && x < 48 && z < -55 && z > -65), {});
 
   // =============================================================== physical set (bay)
   // floor dressing: the same paving as the virtual quay, up to a shallow cove at the wall
   const bayFloorG = planarUV(new THREE.PlaneGeometry(27.8, 19.6, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.005, -2.4), 4);
-  pavingMat.envMap = envTex; pavingMat.color.set(0x8a867f);
+  pavingMat.envMap = envTex; pavingMat.color.set(cobD ? 0x9c968c : 0x8a867f);
   const bayFloor = new THREE.Mesh(bayFloorG, pavingMat); bayFloor.receiveShadow = true; group.add(bayFloor);
   { // cove: ramps from the floor up over the rubber kick at the wall base
     const seg = 64, a0 = -75 * Math.PI / 180, a1 = 75 * Math.PI / 180, pos = [], idx = [];
@@ -863,7 +919,7 @@ export function create(ctx) {
     const fmap = kit.canvasTexture(pw, ph, (c) => drawFacade(c, 0, ph, FW, FH, S, WALLS[0], shop, 'albedo', rr1, false));
     const femi = kit.canvasTexture(pw, ph, (c) => drawFacade(c, 0, ph, FW, FH, S, WALLS[0], shop, 'emissive', rr2, false));
     const frough = makeTex(pw, ph, (c) => drawFacade(c, 0, ph, FW, FH, S, WALLS[0], shop, 'rough', rr3, false), false);
-    const fm = new THREE.MeshStandardMaterial({ map: fmap, emissiveMap: femi, emissive: 0xffffff, emissiveIntensity: 0.55, roughnessMap: frough, roughness: 1, envMap: envTex, envMapIntensity: 0.8 });
+    const fm = addWet(new THREE.MeshStandardMaterial({ map: fmap, emissiveMap: femi, emissive: 0xffffff, emissiveIntensity: 0.55, roughnessMap: frough, roughness: 1, envMap: envTex, envMapIntensity: 0.8 }), WET);
     const back = paint(0x6b5a44, 0.85, 0);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(FW, FH, 0.12), [back, back, back, back, fm, back]);
     panel.position.set(0, FH / 2, 0); flat.add(panel);
@@ -932,11 +988,16 @@ export function create(ctx) {
   {
     const alu = new THREE.MeshStandardMaterial({ color: 0x9aa2a8, roughness: 0.4, metalness: 0.85, map: kit.noiseTexture(128, 41), envMap: envTex, envMapIntensity: 1 });
     const beamG = [];
-    for (let i = 0; i < 7; i++) beamG.push(new THREE.BoxGeometry(27.6, 0.19, 0.12).translate(0, 0.1 + i * 0.2, 7.3));
+    for (let i = 0; i < 7; i++) for (const s of [-1, 1]) beamG.push(new THREE.BoxGeometry(13.0, 0.19, 0.12).translate(s * 7.35, 0.1 + i * 0.2, 7.3));
+    // the crew gap: two spare stop-logs lying on the floor beside it
+    beamG.push(new THREE.BoxGeometry(2.6, 0.19, 0.12).translate(-2.3, 0.095, 7.85), new THREE.BoxGeometry(2.6, 0.19, 0.12).rotateY(0.04).translate(-2.25, 0.285, 7.86));
     group.add(new THREE.Mesh(mergeGeometries(beamG), alu));
     const postG = [];
-    for (let x = -13.8; x <= 13.81; x += 2.76) postG.push(new THREE.BoxGeometry(0.16, 1.48, 0.22).translate(x, 0.74, 7.3), new THREE.BoxGeometry(0.4, 0.04, 0.5).translate(x, 0.02, 7.45));
+    for (const x of [-13.8, -11.04, -8.28, -5.52, -2.76, -0.86, 0.86, 2.76, 5.52, 8.28, 11.04, 13.8]) postG.push(new THREE.BoxGeometry(0.16, 1.48, 0.22).translate(x, 0.74, 7.3), new THREE.BoxGeometry(0.4, 0.04, 0.5).translate(x, 0.02, 7.45));
     group.add(new THREE.Mesh(mergeGeometries(postG), paint(0x2b3036, 0.5, 0.6)));
+    // yellow-black hazard tape on the jambs of the gap
+    const tape = kit.canvasTexture(64, 256, (c, w, h) => { c.fillStyle = '#f2c230'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; for (let y = -64; y < h; y += 48) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y + 32); c.lineTo(w, y + 56); c.lineTo(0, y + 24); c.fill(); } });
+    for (const x of [-0.86, 0.86]) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 1.4), new THREE.MeshStandardMaterial({ map: tape, roughness: 0.6 })); t.position.set(x, 0.74, 7.415); group.add(t); }
   }
 
   // --- bay lights: cold storm top light (plus wall spill and the lamp)
@@ -1047,6 +1108,15 @@ export function create(ctx) {
       trees.instanceMatrix.needsUpdate = true;
 
       updateDebris(debrisW, L, t, true, worldV);
+      bigCrates.forEach((d) => {
+        const x = d.x + 0.6 * Math.sin(t * 0.05 + d.ph) + t * 0.0, z = d.z + 0.5 * Math.cos(t * 0.04 + d.ph);
+        const vis = L > 0.25 && worldV > 0.02;
+        o3.position.set(x, L - 0.12 + 0.035 * Math.sin(t * 1.2 + d.ph), z);
+        o3.rotation.set(0.06 * Math.sin(t * 0.9 + d.ph), d.yaw + 0.12 * Math.sin(t * 0.15 + d.ph), 0.06 * Math.cos(t * 1.1 + d.ph));
+        o3.scale.setScalar(vis ? 1.6 : 0); o3.updateMatrix(); d.im.setMatrixAt(d.i, o3.matrix);
+      });
+      if (bigCrates.length) bigCrates[0].im.instanceMatrix.needsUpdate = true;
+      WET.uWetL.value = L; WET.uWetR.value = 0.55 * storm * worldV;
       updateDebris(debrisB, L, t, false, L > 0.003 ? 1 : 0);
 
       // stage light: cold spill from the wall, brightened by each lightning flash
