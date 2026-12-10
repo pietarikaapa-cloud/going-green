@@ -70,12 +70,12 @@ export const meta = {
   benefits: [
     'Where you compute matters: the same job emits about 20 times more CO₂ on Poland\'s coal-heavy grid (662 g/kWh) than on Norway\'s hydro grid (about 30 g/kWh).',
     'Generating images costs far more energy than classifying text or images: about 2.9 kWh per 1,000 generated images on average (Luccioni et al. 2024). Generate fewer, better-chosen takes.',
-    'Data centres used about 415 TWh in 2024, around 1.5% of the world\'s electricity. The IEA projects about 945 TWh by 2030.',
+    'Data centres used about 485 TWh in 2025, 17% more than in 2024. The IEA projects about 950 TWh by 2030, around 3% of the world\'s electricity.',
     'Keeping hardware longer and recycling it properly matters: the world produced 62 million tonnes of e-waste in 2022, and only 22.3% was documented as collected and recycled.',
   ],
   tools: ['LED volume', 'On-set render nodes', 'AI image generation (crowds, backdrops)', 'AI video generation', 'Chatbot questions', 'Cloud render farm'],
   sources: [
-    'IEA (2025) Energy and AI, executive summary: data centres ≈415 TWh in 2024 (≈1.5% of global electricity), ≈945 TWh in 2030 (Base Case). iea.org/reports/energy-and-ai',
+    'IEA (2026) Key Questions on Energy and AI, executive summary (16 April): data centres ≈485 TWh in 2025 (+17% on 2024), ≈950 TWh in 2030 (≈3% of global electricity). iea.org/reports/key-questions-on-energy-and-ai',
     'Luccioni, Jernite & Strubell (2024, preprint 2023) Power Hungry Processing: Watts Driving the Cost of AI Deployment? ACM FAccT. Image generation ≈2.9 kWh per 1,000 inferences. arxiv.org/abs/2311.16863',
     'O\'Donnell & Crownhart (20 May 2025) We did the math on AI\'s energy footprint. Here\'s the story you haven\'t heard. MIT Technology Review: ≈3.4 MJ for a 5-second clip from an open video model, counting cooling and other overhead. technologyreview.com',
     'You (7 Feb 2025) How much energy does ChatGPT use? Epoch AI, Gradient Updates: roughly 0.3 Wh for a typical GPT-4o query (an estimate). epoch.ai',
@@ -128,8 +128,8 @@ export const meta = {
     captions: [
       { t: 1.0, d: 5.2, text: 'Stage six follows the power. Every image on these walls was computed on a machine somewhere.' },
       { t: 6.4, d: 5.0, text: 'On a real stage this desert might come from an AI image model. Follow the electricity it would use.' },
-      { t: 12.0, d: 5.6, text: 'Into a data centre. In 2024 data centres used about 415 TWh, roughly 1.5% of the world\'s electricity (IEA).' },
-      { t: 17.8, d: 5.2, text: 'The IEA projects that this will more than double, to about 945 TWh by 2030.' },
+      { t: 12.0, d: 5.6, text: 'Into a data centre. In 2025 data centres used about 485 TWh of electricity, 17% more than the year before (IEA).' },
+      { t: 17.8, d: 5.2, text: 'The IEA projects that this will roughly double, to about 950 TWh by 2030.' },
       { t: 23.2, d: 5.8, text: 'Per task: a chatbot answer about 0.24–0.3 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.' },
       { t: 29.2, d: 5.2, text: 'Servers turn all of that into heat. Cooling towers often remove it by evaporating fresh water.' },
       { t: 34.6, d: 5.0, text: 'Training GPT-3 is estimated to have evaporated about 700,000 litres on site (Li et al., 2023).' },

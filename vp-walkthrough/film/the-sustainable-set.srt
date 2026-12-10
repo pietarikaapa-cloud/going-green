@@ -120,11 +120,11 @@ On a real stage this desert might come from an AI image model. Follow the electr
 
 31
 00:03:30,500 --> 00:03:36,100
-Into a data centre. In 2024 data centres used about 415 TWh, roughly 1.5% of the world's electricity (IEA).
+Into a data centre. In 2025 data centres used about 485 TWh of electricity, 17% more than the year before (IEA).
 
 32
 00:03:36,300 --> 00:03:41,500
-The IEA projects that this will more than double, to about 945 TWh by 2030.
+The IEA projects that this will roughly double, to about 950 TWh by 2030.
 
 33
 00:03:41,700 --> 00:03:47,500
