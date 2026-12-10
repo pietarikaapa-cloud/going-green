@@ -29,7 +29,7 @@ export const meta = {
   benefits: [
     'No large street set to build, transport and dispose of: the backdrop is generated and shown on the LED wall.',
     'A digital crowd replaces hundreds of extras travelling, costumed and catered for over several shoot days.',
-    'Changing the scene means editing a prompt and regenerating, so iteration is fast and cheap.',
+    'Changing the scene means editing a prompt and generating again, which is quicker than rebuilding a set.',
     'Not free: generating images and crowds runs on data-centre GPUs that use power, and crowd work raises job and consent questions for background actors.',
   ],
   tools: ['LED volume', 'Real-time engine (render nodes)', 'AI image/backdrop generation model', 'AI crowd generation and animation', 'Camera tracking'],
@@ -46,7 +46,7 @@ export const meta = {
     { id: 'kerb', label: 'Kerb and rubble', kind: 'physical', pos: [6.5, 0.45, -4.6],
       text: 'Real floor dressing. The kerb lines up with the virtual kerb on the wall, hiding the seam between the floor and the LED wall.' },
     { id: 'village', label: 'Video village monitor', kind: 'tech', pos: [-3.5, 1.75, 6.15], filmT: [4, 31],
-      text: 'Shows the prompt and the generation progress. The crew can change a word and regenerate in minutes instead of rebuilding a set.' },
+      text: 'Shows the prompt and the generation progress. The crew can change a word and generate again instead of rebuilding a set.' },
     { id: 'wall', label: 'LED volume', kind: 'tech', pos: [3.5, 6.2, -8.6],
       text: 'LED modules show the generated street and cast its light on the set. The wall and its render computers draw power while they run.' },
   ],
@@ -62,7 +62,7 @@ export const meta = {
     reveal: [{ t: 0, v: 0 }, { t: 2.5, v: 0 }, { t: 13, v: 1 }],
     captions: [
       { t: 1.2, d: 5.6, text: 'This city street was never built. The backdrop and its crowd were generated with AI tools.' },
-      { t: 7.2, d: 5.6, text: 'The monitor shows the text prompt. Changing a word and regenerating takes minutes, not weeks.' },
+      { t: 7.2, d: 5.6, text: 'The monitor shows the text prompt. Changing a word and generating again is quicker than rebuilding a set.' },
       { t: 13.2, d: 5.6, text: 'Hundreds of walkers, and no extras to transport, costume and feed for days on set.' },
       { t: 19.2, d: 5.6, text: 'Only the kerb, the rubble, a fire and two stand-ins are real. The street carries on behind them.' },
       { t: 25.2, d: 6.2, text: 'AI generation runs on data-centre power, and digital crowds raise job and consent questions for extras.' },
@@ -794,14 +794,12 @@ export async function create(ctx) {
     const c = screenCanvas.getContext('2d');
     c.fillStyle = '#0c0e11'; c.fillRect(0, 0, SW, SH);
     c.fillStyle = '#16191e'; c.fillRect(0, 0, SW, 52);
-    c.fillStyle = '#e8c547'; c.font = '600 26px "IBM Plex Mono", monospace'; c.textBaseline = 'middle';
-    c.fillText('SCENE GEN', 24, 27);
-    c.fillStyle = '#8b939b'; c.font = '400 22px "IBM Plex Mono", monospace';
-    c.fillText(`backdrop + crowd · diffusion model · seed ${seed}`, 196, 27);
-    c.fillStyle = '#8b939b'; c.font = '500 20px "IBM Plex Mono", monospace'; c.textBaseline = 'alphabetic';
-    c.fillText('PROMPT', 24, 96);
+    c.fillStyle = '#e8c547'; c.font = '600 28px "Barlow Condensed", Arial, sans-serif'; c.textBaseline = 'middle';
+    c.fillText('Image generator', 24, 27);
+    c.fillStyle = '#8b939b'; c.font = '500 24px "Barlow Condensed", Arial, sans-serif'; c.textBaseline = 'alphabetic';
+    c.fillText('Prompt', 24, 96);
     const prompt = `derelict city street at dusk, smog, crowd of ${count} slow walkers, broken neon, burnt-out cars, oil-drum fires, cinematic, 35mm`;
-    c.fillStyle = '#eef0ea'; c.font = '400 27px "IBM Plex Mono", monospace';
+    c.fillStyle = '#eef0ea'; c.font = '500 30px "Barlow Condensed", Arial, sans-serif';
     const words = prompt.split(' '); let line = '', y = 136;
     for (const wd of words) { const tl = line ? line + ' ' + wd : wd; if (c.measureText(tl).width > 540) { c.fillText(line, 24, y); y += 38; line = wd; } else line = tl; }
     c.fillText(line, 24, y);
@@ -817,15 +815,11 @@ export async function create(ctx) {
     c.strokeStyle = '#2c3138'; c.lineWidth = 2; c.strokeRect(tx, ty, tw, th);
     // progress
     const steps = 50, st = Math.round(prog * steps);
-    c.fillStyle = '#8b939b'; c.font = '500 20px "IBM Plex Mono", monospace';
-    c.fillText(prog >= 1 ? 'DONE · streaming to LED volume' : 'GENERATING', 24, 372);
-    c.fillText(`step ${String(st).padStart(2, '0')}/${steps}  ${Math.round(prog * 100)}%`, 760, 372);
+    c.fillStyle = '#8b939b'; c.font = '500 24px "Barlow Condensed", Arial, sans-serif';
+    c.fillText(prog >= 1 ? 'Done: sent to the LED wall' : 'Generating…', 24, 372);
+    c.fillText(`${Math.round(prog * 100)}%`, 980, 372); void st;
     c.fillStyle = '#1d2228'; c.fillRect(24, 392, SW - 48, 26);
     c.fillStyle = prog >= 1 ? '#7fdc6a' : '#e8c547'; c.fillRect(24, 392, (SW - 48) * prog, 26);
-    c.fillStyle = '#5d656d'; c.font = '400 20px "IBM Plex Mono", monospace';
-    c.fillText(`crowd agents ${count}  ·  plate 8K  ·  GPU node: render-02`, 24, 462);
-    c.fillText('take 3 · v12 · iteration time ~4 min', 24, 498);
-    c.fillStyle = '#e8c547'; c.fillRect(24, 530, 10, 10); c.fillStyle = '#5d656d'; c.fillText('power draw logged for footprint report', 44, 541);
     screenTex.needsUpdate = true;
   }
   drawScreen(0, FILM_SEED, FILM_N);

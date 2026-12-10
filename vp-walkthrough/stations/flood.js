@@ -31,7 +31,7 @@ export const meta = {
   subtitle: 'Climate change on screen, without flooding a set',
   summary: 'A riverside high street in a storm. The river rises over the quay and floods the bus stop, the post box and the shopfront on the stage. The town and the storm are on the LED wall; the water around the props is a real-time CG layer, so nothing on the stage ever gets wet.',
   benefits: [
-    'No tank or flooded street: no tens of thousands of litres of water to heat, treat and pump away.',
+    'No tank or flooded street: no water to fill, heat, treat and pump away.',
     'Nothing to dry out afterwards: no water damage, mould or rebuilt sets and locations.',
     'Much lower risk for cast and crew: no cold deep water, slippery floors or electrics near water.',
     'Not free: convincing water simulation needs a lot of GPU and render-farm time (next stage).',
@@ -67,7 +67,7 @@ export const meta = {
       { t: 1.2, d: 5.6, text: 'A town flooding in a storm. Traditionally this means a water tank or a real street under water.' },
       { t: 7.2, d: 5.4, text: 'Here the high street, the bridge and the storm sky are a real-time scene on the LED wall.' },
       { t: 13, d: 5.6, text: 'The water around the bus stop and post box is digital too, matched to the wall. The props stay dry.' },
-      { t: 19, d: 5.8, text: 'No tens of thousands of litres to heat, treat and pump out, no set to dry out, and far less risk for the crew.' },
+      { t: 19, d: 5.8, text: 'No tank to fill, heat and pump out, no set to dry out, and far less risk for the crew.' },
       { t: 25.4, d: 6, text: 'The cost moves elsewhere: realistic water simulation takes many hours of GPU and render-farm time.' },
     ],
   },

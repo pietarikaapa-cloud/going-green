@@ -14,12 +14,13 @@ export const meta = {
   subtitle: 'A polar-night location without the flights',
   summary: 'The bare stage becomes Finnish Lapland during kaamos, the polar night: snow-loaded spruces, distant fells and an aurora over a frozen lake. Real snow dressing and trees in front blend into the virtual snowfield on the LED wall.',
   benefits: [
-    'Cast and crew stay near home: no flights to the Arctic, often one of the largest parts of a production’s footprint.',
+    'Cast and crew stay near home: no flights to the Arctic. In the Sustainable Production Alliance’s 2021 study, air travel was one of the largest sources of emissions on big films, after fuel.',
     'No diesel generators running in sub-zero cold to power lights, heaters and base camp on location.',
     'The blue hour lasts all day on the wall, so there is no waiting for weather, daylight or an aurora.',
     'The environment is a reusable digital asset for reshoots, sequels or other productions.',
   ],
   tools: ['LED volume (wall + ceiling)', 'Real-time engine scene', 'Camera tracking system', 'Render PCs', 'AI-assisted terrain and texture generation'],
+  sources: ['Sustainable Production Alliance (2021) Carbon Emissions of Film and Television Production. Fuel and air travel were the largest sources for tentpole films. greenproductionguide.com'],
   walkLimitZ: -2,
   hotspots: [
     { id: 'aurora', label: 'Aurora borealis', kind: 'virtual', pos: [-1.5, 6.9, -4.5],
@@ -50,7 +51,7 @@ export const meta = {
     captions: [
       { t: 1.2, d: 5.4, text: 'Stage one starts bare: black LED modules, a concrete floor and an empty performance area.' },
       { t: 7.4, d: 6.0, text: 'Now it is northern Lapland in kaamos, the polar night, when the sun stays below the horizon for weeks.' },
-      { t: 13.8, d: 6.0, text: 'Nobody flew to the Arctic. Flights are often one of the largest parts of a production’s footprint.' },
+      { t: 13.8, d: 6.0, text: 'Nobody flew to the Arctic. On big films, air travel is one of the largest sources of emissions.' },
       { t: 20.2, d: 5.8, text: 'The snow and spruces in front are real props. The snowfield behind them is rendered on the wall.' },
       { t: 26.4, d: 5.4, text: 'No generators in the cold, no waiting for light. But the wall and its computers draw power too.' },
     ],

@@ -7,59 +7,56 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { loadPBR, loadHDR, loadGLTF, loadTexture } from '../js/assets.js';
 
-// ---------------------------------------------------------------- figures (all sourced; estimates are marked)
-// Grid carbon intensity (gCO2/kWh, approximate annual averages) and an on-site cooling-water assumption (WUE, L/kWh)
-// for a data centre in that place. WUE values are illustrative estimates by climate/cooling type, not site data.
+// ---------------------------------------------------------------- figures
+// Every figure below is from a named source (listed in meta.sources and shown in the stage panel). Where the ledger
+// needs a number no source gives (LED wall load, render-node draw), it is marked as an assumption for the exercise.
+// Grid carbon intensity, gCO2(e)/kWh, annual averages:
 export const GRIDS = [
-  { id: 'norway', name: 'Norway', kind: 'hydro', g: 30, wue: 0.2 },
-  { id: 'uk', name: 'Great Britain', kind: 'wind, gas, nuclear', g: 125, wue: 0.4 },
-  { id: 'ireland', name: 'Ireland', kind: 'gas, wind', g: 260, wue: 0.4 },
-  { id: 'virginia', name: 'N. Virginia', kind: 'PJM: gas, coal, nuclear', g: 350, wue: 1.0 },
-  { id: 'coal', name: 'Coal-heavy grid', kind: 'e.g. Poland, S. Africa', g: 750, wue: 1.8 },
+  { id: 'norway', name: 'Norway', kind: 'hydro', g: 30 },          // Electricity Maps, Grid in review 2025: Norway 2024 ≈ 30 (production-based)
+  { id: 'uk', name: 'Great Britain', kind: 'wind, gas, nuclear', g: 125 }, // NESO, Britain's Electricity Explained: 2024 Review
+  { id: 'ireland', name: 'Ireland', kind: 'gas, wind', g: 224 },   // EPA Ireland: power generation 2024
+  { id: 'coal', name: 'Poland', kind: 'mostly coal', g: 662 },     // Ember, via Statista: Poland 2023
 ];
-const PUE = [1.1, 1.2, 1.6]; // hyperscale (≈1.1) … industry average 1.56 (Uptime Institute 2024)
-// Per-unit IT energy [low, central, high] in kWh. 'cloud' tools run in a data centre (PUE + cooling water applied),
+// PUE: Google fleet average 2024 (1.09) and the industry average from the Uptime Institute survey 2024 (1.56)
+const PUE = [1.09, 1.56, 1.56];
+// Per-unit IT energy [low, central, high] in kWh. 'cloud' tools run in a data centre (PUE applied),
 // 'studio' tools run on the stage's own grid.
 export const TOOLS = [
-  { id: 'img', label: 'AI crowd variations', unit: 'images', min: 0, max: 2000, step: 50, def: 500, where: 'cloud', kwh: [0.001, 0.0029, 0.0115],
-    note: '≈2.9 kWh per 1,000 images on average, up to ≈11 kWh for the largest model (Luccioni et al. 2023). Estimate.' },
-  { id: 'vid', label: 'AI video kept on screen', unit: 's', min: 0, max: 120, step: 5, def: 30, where: 'cloud', kwh: [0.04, 0.75, 4],
-    note: '≈1 kWh per 5 s clip for an open video model (Hugging Face / MIT Tech Review 2025), × ~4 takes per kept shot. Wide estimate.' },
-  { id: 'txt', label: 'Chatbot queries (scripts, schedules)', unit: 'queries', min: 0, max: 5000, step: 100, def: 1000, where: 'cloud', kwh: [0.0002, 0.0003, 0.003],
-    note: '0.24 Wh median Gemini prompt (Google 2025) to ≈3 Wh (de Vries 2023). Estimate.' },
+  { id: 'img', label: 'AI crowd and backdrop images', unit: 'images', min: 0, max: 2000, step: 50, def: 500, where: 'cloud', kwh: [0.00145, 0.0029, 0.0058],
+    note: 'About 2.9 kWh per 1,000 generated images, the average measured by Luccioni, Jernite & Strubell (2023). Low and high are half and double that (our spread).' },
+  { id: 'vid', label: 'AI video generated', unit: 's', min: 0, max: 120, step: 5, def: 30, where: 'cloud', kwh: [0.095, 0.19, 0.38],
+    note: 'About 3.4 MJ (0.94 kWh) for one 5-second clip from an open video model (MIT Technology Review, May 2025), so ≈0.19 kWh per second. Low and high are half and double.' },
+  { id: 'txt', label: 'Chatbot questions (scripts, schedules)', unit: 'questions', min: 0, max: 5000, step: 100, def: 1000, where: 'cloud', kwh: [0.0001, 0.00024, 0.003],
+    note: '0.24 Wh for a median Gemini text prompt (0.10 Wh counting the chips alone; Google 2025) up to ≈3 Wh, the older estimate quoted by de Vries (2023).' },
   { id: 'led', label: 'LED volume shoot days (8 h)', unit: 'days', min: 0, max: 20, step: 1, def: 1, where: 'studio', kwh: [400, 700, 1200],
-    note: '≈350 m² of LED at ≈250 W/m² average plus processors and brain bar. Estimate from panel specs.' },
-  { id: 'rnd', label: 'Cloud render farm', unit: 'GPU node-h', min: 0, max: 2000, step: 25, def: 200, where: 'cloud', kwh: [0.4, 0.7, 1.5],
-    note: 'A loaded GPU render node draws ≈0.4–1.5 kW. Estimate.' },
-  { id: 'sto', label: 'Cloud storage (rushes + backups)', unit: 'TB-months', min: 0, max: 200, step: 2, def: 24, where: 'cloud', kwh: [0.5, 1.5, 4],
-    note: 'Drives, servers and three replicas. Rough estimate.' },
+    note: 'Assumption for this exercise, not a measured figure: an 8-hour day of a large LED wall with its processors. Ask a stage for its metered figure.' },
+  { id: 'rnd', label: 'Cloud render farm', unit: 'GPU node-hours', min: 0, max: 2000, step: 25, def: 200, where: 'cloud', kwh: [0.4, 0.7, 1.5],
+    note: 'Assumption for this exercise: a busy GPU render node drawing 0.4 to 1.5 kW. Check the rating of the machines you hire.' },
 ];
-const CAR_KG_PER_KM = 0.17; // average petrol car (UK DESNZ conversion factors 2024: ≈0.16–0.17 kgCO2e/km)
-const HOME_KWH_DAY = 2700 / 365; // Ofgem typical UK household: 2,700 kWh a year
+const HOME_KWH_DAY = 2500 / 365; // Ofgem typical medium household electricity use from 1 July 2026: 2,500 kWh a year
 
 export function ledger(values, studioId, dcId) {
   const st = GRIDS.find((g) => g.id === studioId) || GRIDS[1];
-  const dc = GRIDS.find((g) => g.id === dcId) || GRIDS[3];
+  const dc = GRIDS.find((g) => g.id === dcId) || GRIDS[2];
   const rows = TOOLS.map((t) => {
     const n = values[t.id] ?? t.def;
     const grid = t.where === 'cloud' ? dc : st;
     const e = [0, 1, 2].map((k) => n * t.kwh[k] * (t.where === 'cloud' ? PUE[k] : 1));
-    return { t, n, kwh: e, co2: e.map((x) => x * grid.g / 1000), water: t.where === 'cloud' ? e[1] * grid.wue : 0 };
+    return { t, n, kwh: e, co2: e.map((x) => x * grid.g / 1000) };
   });
   const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
   const tot = {
     kwh: [0, 1, 2].map((k) => sum((r) => r.kwh[k])),
     co2: [0, 1, 2].map((k) => sum((r) => r.co2[k])),
-    water: sum((r) => r.water),
   };
-  tot.carKm = tot.co2[1] / CAR_KG_PER_KM; tot.homeDays = tot.kwh[1] / HOME_KWH_DAY; tot.bottles = tot.water / 0.5;
+  tot.homeDays = tot.kwh[1] / HOME_KWH_DAY;
   return { rows, tot, st, dc };
 }
 
 const fmt = (x) => (x >= 100 ? Math.round(x).toLocaleString('en-GB') : x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x >= 0.1 ? x.toFixed(2) : x.toFixed(3));
 
 // in-film ledger: the default production, with the data-centre grid stepping through locations at one beat
-const FILM_GRID_STEPS = [[0, 'virginia'], [39.6, 'norway'], [41.2, 'uk'], [42.6, 'virginia'], [44.0, 'coal']];
+const FILM_GRID_STEPS = [[0, 'ireland'], [39.6, 'norway'], [41.2, 'uk'], [42.6, 'ireland'], [44.0, 'coal']];
 // locations on the wall over the film segment (seconds from the segment start)
 const LOCS = ['backdrop', 'hall', 'plant', 'globe'];
 const FILM_LOC = [[0, 0], [11.5, 1], [25.5, 2], [45.0, 3]];
@@ -68,38 +65,39 @@ export const meta = {
   id: 'ai-impacts', number: 6,
   title: 'The Displaced Shoot',
   subtitle: 'Where the power, water and minerals go',
-  summary: 'The LED wall and the AI tools do not remove a film\'s footprint, they move it: into data centres, onto grids, into cooling water, chip fabs, mines and e-waste sites. Follow it out of the stage, then fill in the footprint ledger for this production and change where the computing runs.',
+  summary: 'The LED wall and the AI tools do not remove a film\'s footprint. They move it into data centres, onto power grids, into cooling water, mines and e-waste. Follow it out of the stage, then use the footprint ledger to estimate this production\'s use and change where the computing runs.',
   benefits: [
-    'The same computing job emits roughly 25 times more CO₂ on a coal-heavy grid than on Norway\'s hydro grid: where you render matters.',
-    'Per output, AI video uses far more energy than images, and images far more than text (Luccioni et al. 2023): generate fewer, better-chosen takes.',
-    'Data centres used about 415 TWh in 2024, around 1.5% of world electricity, heading for about 945 TWh by 2030 (IEA, Energy and AI, 2025).',
-    'Keeping hardware longer and recycling it properly cuts embodied carbon and e-waste (62 Mt of e-waste in 2022, Global E-waste Monitor 2024).',
+    'Where you compute matters: the same job emits about 20 times more CO₂ on Poland\'s coal-heavy grid (662 g/kWh) than on Norway\'s hydro grid (about 30 g/kWh).',
+    'Generating images costs far more energy than classifying text or images: about 2.9 kWh per 1,000 generated images on average (Luccioni et al. 2023). Generate fewer, better-chosen takes.',
+    'Data centres used about 415 TWh in 2024, around 1.5% of the world\'s electricity. The IEA projects about 945 TWh by 2030.',
+    'Keeping hardware longer and recycling it properly matters: the world produced 62 million tonnes of e-waste in 2022, and only 22.3% was documented as collected and recycled.',
   ],
-  tools: ['LED volume (≈350 m², ≈700 kWh per 8 h day, estimate)', 'On-set render nodes', 'AI image generation (crowds, backdrops)', 'AI video generation', 'Chatbot / LLM queries', 'Cloud render farm', 'Cloud storage'],
+  tools: ['LED volume', 'On-set render nodes', 'AI image generation (crowds, backdrops)', 'AI video generation', 'Chatbot questions', 'Cloud render farm'],
   sources: [
-    'IEA (2025) Energy and AI. Data centres ≈415 TWh in 2024 (≈1.5% of global electricity); ≈945 TWh projected for 2030.',
-    'Luccioni, Jernite & Strubell (2023) Power Hungry Processing: Watts Driving the Cost of AI Deployment? (image generation ≈2.9 kWh per 1,000 inferences on average; text generation ≈0.05 kWh per 1,000).',
-    'Hugging Face AI Energy Score / MIT Technology Review (May 2025) "We did the math on AI\'s energy footprint" (≈3.4 MJ ≈ 0.94 kWh for one 5 s video clip with an open model).',
-    'Google (Aug 2025) Measuring the environmental impact of AI inference: median Gemini text prompt ≈0.24 Wh, ≈0.26 mL water. de Vries (2023) Joule: ≈3 Wh per LLM request (upper estimate).',
-    'Li, Yang, Islam & Ren (2023) Making AI Less Thirsty: GPT-3 training ≈700,000 L of on-site freshwater evaporated (estimate); a 500 mL bottle per ~10–50 responses.',
-    'Patterson et al. (2021, 2022): GPT-3 training ≈1,287 MWh; inference ≈60% of Google\'s ML energy 2019–2021.',
-    'Uptime Institute Global Data Center Survey 2024: average PUE 1.56.',
-    'CSO Ireland (2024) Data Centres Metered Electricity Consumption 2023: 21% of all metered electricity.',
-    'EPRI (2024) Powering Intelligence: data centres ≈25% of Virginia\'s electricity in 2023.',
-    'Global E-waste Monitor 2024 (ITU/UNITAR): 62 Mt generated in 2022, 22.3% documented as collected and recycled.',
-    'USGS Mineral Commodity Summaries 2024: DR Congo ≈70% of mined cobalt; China ≈98% of primary gallium.',
-    'Grid intensities: NESO (GB 2024 ≈125 g/kWh), Ember / EirGrid (Ireland ≈250–280), PJM (≈350), Ember (Norway ≈30; coal-heavy grids 650–900). Approximate.',
+    'IEA (2025) Energy and AI, executive summary: data centres ≈415 TWh in 2024 (≈1.5% of global electricity), ≈945 TWh in 2030 (Base Case). iea.org/reports/energy-and-ai',
+    'Luccioni, Jernite & Strubell (2024, preprint 2023) Power Hungry Processing: Watts Driving the Cost of AI Deployment? ACM FAccT. Image generation ≈2.9 kWh per 1,000 inferences. arxiv.org/abs/2311.16863',
+    'MIT Technology Review (20 May 2025) We did the math on AI\'s energy footprint: ≈3.4 MJ for a 5-second clip from an open video model.',
+    'Google (Aug 2025) Measuring the environmental impact of delivering AI at Google scale: median Gemini text prompt 0.24 Wh (0.10 Wh active chips only). arxiv.org/abs/2508.15734',
+    'de Vries (2023) The growing energy footprint of artificial intelligence. Joule 7(10): about 3 Wh per LLM interaction (estimate quoted from Alphabet).',
+    'Li, Yang, Islam & Ren (2023) Making AI Less "Thirsty". GPT-3 training in Microsoft\'s US data centres could directly evaporate ≈700,000 L of fresh water (estimate). arxiv.org/abs/2304.03271',
+    'Uptime Institute (2024) Global Data Center Survey: average PUE 1.56. Google, Data centre efficiency: fleet PUE 1.09 in 2024. datacenters.google/efficiency',
+    'CSO Ireland (2024) Data Centres Metered Electricity Consumption 2023: 21% of all metered electricity. cso.ie',
+    'EPRI (2024) Powering Intelligence: data centres about a quarter of Virginia\'s electric load in 2023. epri.com',
+    'Baldé et al. (2024) Global E-waste Monitor 2024, ITU/UNITAR: 62 million tonnes in 2022, 22.3% documented as collected and recycled. itu.int',
+    'USGS (2026) Mineral Commodity Summaries, Cobalt: DR Congo ≈73% of world mined cobalt. pubs.usgs.gov',
+    'Grid intensity: NESO (2025) Britain\'s Electricity Explained: 2024 Review, 125 g/kWh; EPA Ireland, 224 g/kWh in 2024; Electricity Maps, Norway 2024 ≈30 g/kWh; Ember via Statista, Poland 662 g/kWh in 2023.',
+    'Ofgem typical domestic consumption values: 2,500 kWh of electricity a year from 1 July 2026. ofgem.gov.uk',
   ],
   walkLimitZ: -2,
   hotspots: [
     { id: 'led-wall', label: 'LED volume', kind: 'tech', pos: [0, 6.3, -9.4], filmT: [2, 9],
-      text: 'About 1,400 LED modules. At typical brightness the wall, its processors and the brain bar can draw several hundred kWh in an 8-hour day (estimate).' },
+      text: 'The wall, its processors and the render computers at the brain bar run all shoot day. Ask the stage for its metered use; the ledger lets you try different figures.' },
     { id: 'ai-backdrop', label: 'Generated desert backdrop', kind: 'ai', pos: [-4.5, 2.6, -9.6], filmT: [7, 11.2],
-      text: 'An image model made this plate. Each generated image used a few watt-hours in a data centre; hundreds of variations add up.' },
+      text: 'An image model made this plate. On average a generated image takes about 3 Wh in a data centre (Luccioni et al. 2023), so hundreds of variations add up.' },
     { id: 'server-aisle', label: 'Hyperscale data hall', kind: 'virtual', pos: [2.4, 2.4, -9.9], filmT: [13, 22],
-      text: 'Only on the wall: a cold aisle between rows of GPU servers. Real halls like this hold tens of thousands of servers and draw tens to hundreds of MW.' },
+      text: 'Only on the wall: an aisle between rows of GPU servers. This is where the electricity for generated images, video and chatbot answers is used.' },
     { id: 'ledger', label: 'Footprint ledger display', kind: 'physical', pos: [6.3, 2.1, 0.6], filmT: [22.5, 28],
-      text: 'A real screen on the stage floor. It totals the production\'s digital tools in kWh, litres and kgCO₂e, for the grid you choose.' },
+      text: 'A real screen on the stage floor. It totals the production\'s digital tools in kWh and kgCO₂e, for the grid you choose.' },
     { id: 'cooling', label: 'Cooling towers and substation', kind: 'virtual', pos: [5.5, 3.2, -9.6], filmT: [29, 38],
       text: 'Only on the wall. Evaporative cooling towers reject the servers\' heat by evaporating water; the substation feeds the site from the grid.' },
     { id: 'render-nodes', label: 'On-set render nodes', kind: 'tech', pos: [-9.1, 1.9, 0.4], filmT: [51.5, 56.5],
@@ -127,12 +125,12 @@ export const meta = {
     captions: [
       { t: 1.0, d: 5.2, text: 'Stage six follows the power. Every image on these walls was computed on a machine somewhere.' },
       { t: 6.4, d: 5.0, text: 'This desert was generated by an AI image model. Now follow the electricity it used.' },
-      { t: 12.0, d: 5.6, text: 'Into a data centre. In 2024 they used about 415 TWh, roughly 1.5% of the world\'s electricity (IEA).' },
-      { t: 17.8, d: 5.2, text: 'The IEA expects that to more than double, to about 945 TWh by 2030, with AI the main driver.' },
-      { t: 23.2, d: 5.8, text: 'Rough estimates per task: a chatbot answer 0.3 Wh, an image 3 Wh, five seconds of AI video about 1 kWh.' },
+      { t: 12.0, d: 5.6, text: 'Into a data centre. In 2024 data centres used about 415 TWh, roughly 1.5% of the world\'s electricity (IEA).' },
+      { t: 17.8, d: 5.2, text: 'The IEA projects that this will more than double, to about 945 TWh by 2030.' },
+      { t: 23.2, d: 5.8, text: 'Per task: a chatbot answer about 0.24 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.' },
       { t: 29.2, d: 5.2, text: 'Servers turn all of that into heat. Cooling towers often remove it by evaporating fresh water.' },
       { t: 34.6, d: 5.0, text: 'Training GPT-3 is estimated to have evaporated about 700,000 litres on site (Li et al., 2023).' },
-      { t: 39.8, d: 5.0, text: 'Same job, different grid: on coal-heavy power it emits about 25 times more CO₂ than on Norway\'s hydro.' },
+      { t: 39.8, d: 5.0, text: 'Same job, different grid: on Poland\'s coal-heavy power it emits about 20 times more CO₂ than in Norway.' },
       { t: 45.2, d: 5.6, text: 'Where it lands: data centres used 21% of Ireland\'s metered electricity in 2023, about a quarter of Virginia\'s.' },
       { t: 51.0, d: 5.4, text: 'Their chips need mined cobalt, copper and gallium. In 2022 the world produced 62 million tonnes of e-waste.' },
       { t: 56.6, d: 5.6, text: 'The footprint does not vanish. It is displaced: to grids, water, mines and e-waste sites far from the set.' },
@@ -153,21 +151,21 @@ function canvasTex(w, h, draw) {
 }
 
 // the ledger as a screen graphic (shared by the stage monitor, the brain-bar screen and the data-centre displays)
-function drawLedger(c, W, H, L, { title = 'FOOTPRINT LEDGER', hl = null } = {}) {
+function drawLedger(c, W, H, L, { title = 'Footprint ledger', hl = null } = {}) {
   const s = W / 1280;
   c.fillStyle = '#07090b'; c.fillRect(0, 0, W, H);
   c.fillStyle = '#f4c430'; c.fillRect(0, 0, 10 * s, H);
   c.textBaseline = 'alphabetic';
   c.fillStyle = '#f4c430'; c.font = `700 ${34 * s}px ${FONT}`; c.fillText(title, 40 * s, 52 * s);
   c.fillStyle = '#9aa29d'; c.font = `500 ${26 * s}px ${FONT}`;
-  c.fillText(`STUDIO GRID: ${L.st.name.toUpperCase()} · ${L.st.g} g/kWh     DATA CENTRE: ${L.dc.name.toUpperCase()} · ${L.dc.g} g/kWh`, 40 * s, 88 * s);
+  c.fillText(`Studio grid: ${L.st.name}, ${L.st.g} g/kWh     Data centre grid: ${L.dc.name}, ${L.dc.g} g/kWh`, 40 * s, 88 * s);
   const max = Math.max(1, ...L.rows.map((r) => r.co2[1]));
   L.rows.forEach((r, i) => {
     const y = 128 * s + i * 58 * s;
     c.fillStyle = '#eeece4'; c.font = `600 ${27 * s}px ${FONT}`;
     c.fillText(`${r.t.label}`, 40 * s, y + 24 * s);
     c.fillStyle = '#9aa29d'; c.font = `500 ${22 * s}px ${FONT}`;
-    c.fillText(`${fmt(r.n)} ${r.t.unit} · ${fmt(r.kwh[1])} kWh${r.water ? ` · ${fmt(r.water)} L` : ''}`, 40 * s, y + 48 * s);
+    c.fillText(`${fmt(r.n)} ${r.t.unit} · ${fmt(r.kwh[1])} kWh`, 40 * s, y + 48 * s);
     const bx = 560 * s, bw = 520 * s;
     c.fillStyle = '#1a1d20'; c.fillRect(bx, y + 14 * s, bw, 24 * s);
     c.fillStyle = r.t.where === 'cloud' ? '#6fc3ff' : '#f4c430';
@@ -183,11 +181,10 @@ function drawLedger(c, W, H, L, { title = 'FOOTPRINT LEDGER', hl = null } = {}) 
     c.fillStyle = '#f4c430'; c.font = `700 ${30 * s}px ${FONT}`; c.fillText(u, x + w + 8 * s, y0 + 74 * s);
     c.fillStyle = '#9aa29d'; c.font = `500 ${22 * s}px ${FONT}`; c.fillText(sub, x, y0 + 104 * s);
   };
-  big(40 * s, fmt(L.tot.kwh[1]), 'kWh', `range ${fmt(L.tot.kwh[0])}–${fmt(L.tot.kwh[2])} · ≈${fmt(L.tot.homeDays)} UK home-days`);
-  big(470 * s, fmt(L.tot.water), 'L', `cooling water · ≈${fmt(L.tot.bottles)} bottles`);
-  big(860 * s, fmt(L.tot.co2[1]), 'kgCO₂e', `≈${fmt(L.tot.carKm)} km by petrol car`);
+  big(40 * s, fmt(L.tot.kwh[1]), 'kWh', `range ${fmt(L.tot.kwh[0])}–${fmt(L.tot.kwh[2])} · ${fmt(L.tot.homeDays)} days of a UK home`);
+  big(640 * s, fmt(L.tot.co2[1]), 'kgCO₂e', `range ${fmt(L.tot.co2[0])}–${fmt(L.tot.co2[2])}`);
   c.fillStyle = '#5d625f'; c.font = `500 ${19 * s}px ${FONT}`;
-  c.fillText('ESTIMATES · operational energy only, embodied hardware carbon not included · sources in the stage panel', 40 * s, H - 16 * s);
+  c.fillText('Estimates of electricity use only. Making the hardware is not included. Sources are listed in the stage panel.', 40 * s, H - 16 * s);
   if (hl) { c.strokeStyle = '#f4c430'; c.lineWidth = 4 * s; c.strokeRect(2 * s, 2 * s, W - 4 * s, H - 4 * s); }
 }
 
@@ -369,7 +366,7 @@ export async function create(ctx) {
 
   // ---------------- ledger state (UI writes, displays read)
   const values = Object.fromEntries(TOOLS.map((t) => [t.id, t.def]));
-  const sel = { studio: 'uk', dc: 'virginia' };
+  const sel = { studio: 'uk', dc: 'ireland' };
   const ledgerTex = canvasTex(1280, 720, (c, w, h) => drawLedger(c, w, h, ledger(values, sel.studio, sel.dc)));
   let ledgerKey = '';
   function refreshLedger(v, s, d) {
@@ -404,25 +401,13 @@ export async function create(ctx) {
   ]);
   for (const c of crew) desk.add(c.root);
   const aiScreens = []; // AI-generated content on stage (for the UI's AI layer switch)
-  const queueTex = canvasTex(640, 360, (c, w, h) => {
-    c.fillStyle = '#07090b'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#6fc3ff'; c.font = `700 26px ${FONT}`; c.fillText('GENERATION QUEUE · crowd_v3', 20, 36);
-    const r = mulberry(3);
-    for (let i = 0; i < 24; i++) { const x = 20 + (i % 8) * 76, y = 56 + Math.floor(i / 8) * 96; const g = c.createLinearGradient(x, y, x, y + 86); g.addColorStop(0, `hsl(${25 + r() * 20},45%,${40 + r() * 20}%)`); g.addColorStop(1, `hsl(${200 + r() * 30},20%,${20 + r() * 15}%)`); c.fillStyle = g; c.fillRect(x, y, 68, 86); for (let k = 0; k < 6; k++) { c.fillStyle = `rgba(20,15,12,${0.4 + r() * 0.4})`; c.beginPath(); c.arc(x + 8 + r() * 52, y + 50 + r() * 26, 4 + r() * 4, 0, 7); c.fill(); } }
-  });
-  const powerTex = canvasTex(640, 360, (c, w, h) => {
-    c.fillStyle = '#07090b'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#f4c430'; c.font = `700 26px ${FONT}`; c.fillText('VOLUME POWER · kW', 20, 36);
-    c.strokeStyle = '#26292c'; for (let y = 80; y < h; y += 50) { c.beginPath(); c.moveTo(20, y); c.lineTo(w - 20, y); c.stroke(); }
-    c.strokeStyle = '#f4c430'; c.lineWidth = 3; c.beginPath();
-    for (let x = 20; x < w - 20; x += 4) { const v = 0.55 + 0.25 * Math.sin(x * 0.02) + 0.08 * Math.sin(x * 0.13); c.lineTo(x, h - 30 - v * 220); } c.stroke();
-    c.fillStyle = '#eeece4'; c.font = `800 54px ${FONT}`; c.fillText('92 kW', w - 190, 92);
-  });
+  // the two side monitors are switched off (no invented read-outs); the middle one shows the footprint ledger
+  const offTex = canvasTex(64, 36, (c, w, h) => { c.fillStyle = '#050607'; c.fillRect(0, 0, w, h); });
+  const queueTex = offTex, powerTex = offTex;
   [[queueTex, -0.82], [ledgerTex, 0], [powerTex, 0.82]].forEach(([tex, x], i) => {
     const m = new THREE.Group(); m.position.set(x, 0.79, -0.18); m.rotation.y = (1 - i) * 0.22; desk.add(m);
     const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.44, 0.035), kit.mat.darkMetal); bezel.position.y = 0.38; m.add(bezel);
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.394), screenMat(tex, 0.85)); scr.position.set(0, 0.38, 0.019); m.add(scr);
-    if (tex === queueTex) aiScreens.push(scr);
     const st = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 0.05), kit.mat.darkMetal); st.position.y = 0.09; m.add(st);
   });
   // the footprint ledger: a large screen on a rolling stand, stage right, angled to the mark
@@ -541,7 +526,7 @@ export async function create(ctx) {
     const busM = new THREE.MeshStandardMaterial({ color: 0x5d646b, roughness: 0.35, metalness: 0.85 });
     const tapM = new THREE.MeshStandardMaterial({ color: 0xd2661e, roughness: 0.5, metalness: 0.2 });
     const lightM = new THREE.MeshBasicMaterial({ color: 0xe8f2ff, toneMapped: false });
-    const hotLabel = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#b8321e'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `700 40px ${FONT}`; c.fillText('HOT AISLE 45°C', 14, 46); });
+    const hotLabel = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#b8321e'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = `700 40px ${FONT}`; c.fillText('HOT AISLE', 14, 46); });
     const P = { glass: [], frame: [], tray: [], ladder: [], bus: [], tap: [], light: [], mirror: [] };
     [-9, -3, 3, 9].forEach((hx) => { // hot-aisle containment: glass roof and doors, framing
       P.glass.push(new THREE.BoxGeometry(1.8, 0.03, LEN).translate(hx, rackH + 0.12, ZC));
@@ -723,14 +708,10 @@ export async function create(ctx) {
 
   // ---------------- 3 · where it lands: a globe with arcs from the studio to the places the footprint goes
   const SITES = [
-    { name: 'IRELAND', note: 'data centres: 21% of electricity (2023)', lon: -6.3, lat: 53.3, c: '#f4c430' },
-    { name: 'N. VIRGINIA', note: 'data centres: ~25% of state electricity', lon: -77.5, lat: 39.0, c: '#f4c430' },
-    { name: 'ARIZONA', note: 'cooling water in a drought region', lon: -112, lat: 33.4, c: '#6fc3ff' },
-    { name: 'CHILE', note: 'copper and lithium; data-centre water disputes', lon: -70.6, lat: -23.6, c: '#ff8a5c' },
-    { name: 'DR CONGO', note: '~70% of mined cobalt', lon: 25.5, lat: -10.7, c: '#ff8a5c' },
-    { name: 'GHANA', note: 'e-waste: Agbogbloshie, Accra', lon: -0.2, lat: 5.6, c: '#c47cff' },
-    { name: 'NORWAY', note: 'hydro power ≈ 30 g CO₂/kWh', lon: 8.5, lat: 60.5, c: '#5fe09a' },
-    { name: 'TAIWAN', note: 'chip fabs: ultrapure water, power', lon: 121, lat: 24, c: '#6fc3ff' },
+    { name: 'Ireland', note: 'data centres: 21% of metered electricity, 2023 (CSO)', lon: -6.3, lat: 53.3, c: '#f4c430' },
+    { name: 'Virginia', note: 'data centres: about a quarter of the load, 2023 (EPRI)', lon: -77.5, lat: 39.0, c: '#f4c430' },
+    { name: 'DR Congo', note: 'about 73% of mined cobalt (USGS)', lon: 25.5, lat: -10.7, c: '#ff8a5c' },
+    { name: 'Norway', note: 'hydro power, about 30 g CO₂/kWh', lon: 8.5, lat: 60.5, c: '#5fe09a' },
   ];
   const HOME = { lon: -0.4, lat: 51.5 }; // a UK studio
   const globe = new THREE.Group();
@@ -773,10 +754,10 @@ export async function create(ctx) {
     const home = lonLat(HOME.lon, HOME.lat, R);
     const pin = (v, col, s = 0.22) => { const m = new THREE.Mesh(new THREE.SphereGeometry(s, 12, 8), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })); m.position.copy(v).multiplyScalar(1.005); globe.add(m); };
     pin(home, 0xffffff, 0.28);
-    const labelTex = (s) => canvasTex(640, 150, (c, w, h) => {
+    const labelTex = (s) => canvasTex(900, 150, (c, w, h) => {
       c.fillStyle = 'rgba(6,8,10,0.82)'; c.fillRect(0, 0, w, h); c.fillStyle = s.c; c.fillRect(0, 0, 10, h);
       c.fillStyle = s.c; c.font = `800 64px ${FONT}`; c.fillText(s.name, 28, 66);
-      c.fillStyle = '#eeece4'; c.font = `500 40px ${FONT}`; c.fillText(s.note, 28, 120);
+      c.fillStyle = '#eeece4'; c.font = `500 34px ${FONT}`; c.fillText(s.note, 28, 120);
     });
     SITES.forEach((s) => {
       const p = lonLat(s.lon, s.lat, R);
@@ -787,7 +768,7 @@ export async function create(ctx) {
       const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.07, 5), arcM.clone());
       tube.material.uniforms.uColor.value = col; tube.material.uniforms.uTime = uTime; globe.add(tube);
       const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex(s), toneMapped: false, depthTest: true }));
-      spr.scale.set(8.5, 2.0, 1); spr.center.set(0, 0.5); spr.position.copy(p).multiplyScalar(1.09); globe.add(spr);
+      spr.scale.set(12, 2.0, 1); spr.center.set(0, 0.5); spr.position.copy(p).multiplyScalar(1.09); globe.add(spr);
     });
     // stars
     const sp = [], r = mulberry(31);
@@ -842,13 +823,13 @@ export async function create(ctx) {
       const st = document.createElement('style'); st.id = 'aii-style';
       st.textContent = `
         .aii { display: grid; gap: 10px; }
-        .aii h4 { margin: 4px 0 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim, #aaa); font-weight: 600; }
+        .aii h4 { margin: 4px 0 0; font-size: 15px; letter-spacing: 0; color: var(--text, #eee); font-weight: 600; }
         .aii .aii-row { display: flex; flex-wrap: wrap; gap: 6px; }
         .aii .aii-row button { flex: 1 1 auto; min-width: 0; padding: 6px 8px; font-size: 13px; }
         .aii label.aii-sl { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; }
         .aii label.aii-sl input { grid-column: 1 / -1; width: 100%; accent-color: var(--tape, #f4c430); }
         .aii label.aii-sl output { color: var(--text, #eee); font-variant-numeric: tabular-nums; text-transform: none; letter-spacing: 0; }
-        .aii .aii-tot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border: 1px solid var(--line-2, #555); padding: 8px; }
+        .aii .aii-tot { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; border: 1px solid var(--line-2, #555); padding: 8px; }
         .aii .aii-tot b { display: block; font-size: 22px; line-height: 1; color: var(--text, #eee); font-variant-numeric: tabular-nums; }
         .aii .aii-tot small { display: block; font-size: 11px; color: var(--dim, #aaa); margin-top: 3px; }
         .aii .aii-note { font-size: 12px; color: var(--dim, #aaa); margin: 0; line-height: 1.35; }
@@ -886,13 +867,13 @@ export async function create(ctx) {
     root.appendChild(totals);
     const note = document.createElement('p'); note.className = 'aii-note'; root.appendChild(note);
     const det = document.createElement('details');
-    det.innerHTML = `<summary>How these numbers are made, and sources</summary><ul>${TOOLS.map((t) => `<li><b>${t.label}:</b> ${t.note}</li>`).join('')}<li>Cloud tools are multiplied by a data-centre PUE of 1.2 (range 1.1–1.6) and use the cooling-water rate assumed for that location (estimate). Embodied carbon of the hardware is not included.</li>${meta.sources.map((s) => `<li>${s}</li>`).join('')}</ul>`;
+    det.innerHTML = `<summary>How these numbers are made, and sources</summary><ul>${TOOLS.map((t) => `<li><b>${t.label}:</b> ${t.note}</li>`).join('')}<li>Cloud tools are multiplied by a data-centre PUE (overhead for cooling and power): 1.56, the industry average, or 1.09 for the low case. Making the hardware is not included.</li>${meta.sources.map((s) => `<li>${s}</li>`).join('')}</ul>`;
     root.appendChild(det);
     function render() {
       const L = ledger(values, sel.studio, sel.dc);
-      totals.innerHTML = `<div><b>${fmt(L.tot.kwh[1])}</b><small>kWh (${fmt(L.tot.kwh[0])}–${fmt(L.tot.kwh[2])})</small></div><div><b>${fmt(L.tot.water)}</b><small>litres cooling water</small></div><div><b>${fmt(L.tot.co2[1])}</b><small>kgCO₂e (${fmt(L.tot.co2[0])}–${fmt(L.tot.co2[2])})</small></div>`;
+      totals.innerHTML = `<div><b>${fmt(L.tot.kwh[1])}</b><small>kWh (${fmt(L.tot.kwh[0])}–${fmt(L.tot.kwh[2])})</small></div><div><b>${fmt(L.tot.co2[1])}</b><small>kgCO₂e (${fmt(L.tot.co2[0])}–${fmt(L.tot.co2[2])})</small></div>`;
       const top = [...L.rows].sort((a, b) => b.co2[1] - a.co2[1])[0];
-      note.textContent = `≈ ${fmt(L.tot.carKm)} km in a petrol car, or ${fmt(L.tot.homeDays)} days of a UK home's electricity. Biggest line: ${top.t.label.toLowerCase()}. Estimates, not measurements.`;
+      note.textContent = `About ${fmt(L.tot.homeDays)} days of a typical UK home's electricity. Biggest line: ${top.t.label.toLowerCase()}. Estimates, not measurements.`;
     }
     render();
     host.appendChild(root);
@@ -909,7 +890,7 @@ export async function create(ctx) {
         const t = state.localTime;
         loc = 0; for (const [ts, i] of FILM_LOC) if (t >= ts) loc = i;
         for (const [ts] of FILM_LOC.slice(1)) dip = Math.min(dip, 1 - 0.82 * (1 - smooth(0, DIP, Math.abs(t - ts))));
-        let g = 'virginia'; for (const [ts, id] of FILM_GRID_STEPS) if (t >= ts) g = id;
+        let g = 'ireland'; for (const [ts, id] of FILM_GRID_STEPS) if (t >= ts) g = id;
         refreshLedger(Object.fromEntries(TOOLS.map((x) => [x.id, x.def])), 'uk', g);
       } else {
         const now = performance.now() / 1000;

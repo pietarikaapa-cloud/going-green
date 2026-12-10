@@ -30,19 +30,14 @@
   <div class="slate">
     <div class="slate-sticks" aria-hidden="true"><i></i><i></i></div>
     <div class="slate-board">
-      <div class="slate-row slate-meta">
-        <span><small>Prod.</small>Virtual production</span>
-        <span><small>Scenes</small><b id="intro-count">06</b></span>
-        <span><small>Director</small>You</span>
-      </div>
       <h1 id="intro-title">The Sustainable Set</h1>
-      <p class="lede">Walk a virtual production studio. Each stage starts bare: drag it into a virtual world, switch the LED wall and lights on and off, and work out what is real, what is on the wall and what was made with AI.</p>
+      <p class="lede">Walk through a virtual production studio with six stages. Each one starts bare. Bring up the virtual world on the LED wall, switch the lights and effects on and off, and work out what is real, what is only on the wall and what was made with AI.</p>
       <ol class="intro-stations" id="intro-stations"></ol>
       <div class="intro-actions">
-        <button type="button" class="btn btn-primary" id="btn-walk" disabled><span class="rec-dot" aria-hidden="true"></span>Walk the set</button>
+        <button type="button" class="btn btn-primary" id="btn-walk" disabled>Walk the set</button>
         <button type="button" class="btn" id="btn-film" disabled>Watch the film</button>
       </div>
-      <p class="intro-help" id="loading" role="status">Building the studio…</p>
+      <p class="intro-help" id="loading" role="status">Loading the studio…</p>
       <p class="intro-help"><b>Walk:</b> drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to move, <kbd>Shift</kbd> to hurry, <kbd>1</kbd>–<kbd id="intro-maxkey">6</kbd> to glide to a stage.</p>
     </div>
   </div>
@@ -50,15 +45,12 @@
 
 <!-- walkthrough HUD: an on-set monitor -->
 <div id="hud" class="hud" hidden>
-  <div class="vf" aria-hidden="true"><i class="tl"></i><i class="tr"></i><i class="bl"></i><i class="br"></i><i class="cx"></i></div>
 
   <header class="topbar" data-occlude>
     <button type="button" class="tb-btn" id="btn-menu" aria-label="Menu: back to the start screen"><span class="burger" aria-hidden="true"></span><span class="tb-name">The Sustainable Set</span></button>
-    <span class="tally" id="tally"><i aria-hidden="true"></i><span id="tally-t">STBY</span></span>
     <span class="slug" id="slug">Corridor</span>
-    <span class="tc" id="tc" aria-hidden="true">00:00:00:00</span>
     <span class="score" id="score" title="Quiz score">Score <b id="score-n">0</b></span>
-    <button type="button" class="tb-btn" id="btn-identify" aria-pressed="true">Markers <b>on</b></button>
+    <button type="button" class="tb-btn" id="btn-identify" aria-pressed="true">Markers: <b>on</b></button>
   </header>
 
   <div class="spot-banner" id="spot-banner" role="status" aria-live="polite" hidden></div>
@@ -66,8 +58,7 @@
   <aside id="panel" class="panel" hidden data-occlude aria-label="Stage monitor">
     <button type="button" class="sheet-handle" id="btn-collapse" aria-expanded="true" aria-controls="panel-more"><span aria-hidden="true"></span><b id="collapse-t">Hide controls</b></button>
     <header class="p-slate">
-      <div class="p-sticks" aria-hidden="true"></div>
-      <div class="p-slate-row"><span class="p-sc" id="p-eyebrow">SC 01</span><span class="p-take" id="p-take">Take 1</span></div>
+      <div class="p-slate-row"><span class="p-sc" id="p-eyebrow">Stage 1</span></div>
       <h2 id="p-title"></h2>
       <p class="panel-sub" id="p-sub"></p>
     </header>
@@ -108,13 +99,13 @@
       <section class="mod mod-power" aria-labelledby="pw-h">
         <div class="mod-h"><h3 id="pw-h">Stage power</h3><output id="pw-kw">0 kW</output></div>
         <div class="meter" aria-hidden="true"><i id="pw-bar"></i><span class="meter-ticks"></span></div>
-        <p class="pw-line"><b id="pw-co2">0 kg</b> CO₂e for a 10-hour day</p>
+        <p class="pw-line"><b id="pw-co2">0 kg</b> CO₂ for a 10-hour day</p>
         <div class="seg seg-3" role="group" aria-label="Power source">
           <button type="button" data-src="grid" aria-pressed="true">Grid</button>
           <button type="button" data-src="battery" aria-pressed="false">Battery</button>
           <button type="button" data-src="diesel" aria-pressed="false">Diesel</button>
         </div>
-        <p class="hint" id="pw-note">Rough on-stage load only. AI training, cloud rendering and making the hardware are extra: stage 6 follows them.</p>
+        <p class="hint" id="pw-note">A rough model, not a measurement: about 30 kW for the LED wall at full output, plus render computers and lights. AI, cloud rendering and making the hardware are extra: stage 6 follows them.</p>
       </section>
 
       <details class="mod">
@@ -125,6 +116,10 @@
         <summary>Digital tools used</summary>
         <ul id="p-tools" class="tools"></ul>
       </details>
+      <details class="mod" id="mod-sources">
+        <summary>Sources</summary>
+        <ul id="p-sources" class="sources"></ul>
+      </details>
     </div>
   </aside>
 
@@ -133,8 +128,7 @@
   <div class="camview" id="camview" hidden>
     <div class="cv-frame" aria-hidden="true"><i></i><i></i></div>
     <div class="cv-osd" data-occlude>
-      <span class="cv-tag">A-CAM · tracked</span>
-      <span id="cv-lens">32 mm · T2.8</span>
+      <span class="cv-tag">Camera view</span>
       <button type="button" class="tb-btn" id="btn-cam-exit">Back to eye view</button>
     </div>
     <p class="cv-note" id="cv-note" data-occlude>This is the tracked camera's view. The wall renders the virtual world for this exact position, so its perspective lines up with the real set.</p>
@@ -162,8 +156,7 @@
   <div class="slate">
     <div class="slate-sticks" aria-hidden="true"><i></i><i></i></div>
     <div class="slate-board">
-      <div class="slate-row slate-meta"><span><small>Next</small>Footprint calculator</span><span><small>Status</small>Wrap</span></div>
-      <h1 id="end-title">Now count the cost</h1>
+            <h1 id="end-title">Now count the cost</h1>
       <p class="lede">Virtual production removes flights, set builds and generators. It adds LED walls, render computers, cloud storage and AI models. Next you will estimate the emissions of the digital tools used in this studio.</p>
       <div id="end-score" class="end-score"></div>
       <div class="intro-actions">

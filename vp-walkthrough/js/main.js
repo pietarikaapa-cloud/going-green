@@ -43,6 +43,9 @@ async function boot() {
   const canvas = $('view');
   const engine = createEngine(canvas, { quality, pixelRatio: RENDER ? 1 : undefined });
   const { scene, camera } = engine;
+  // interactive walkthrough and live film: a brighter, flatter picture so the sets read clearly next to the UI.
+  // The rendered film (mode=render) keeps the grade it was rendered with.
+  if (!RENDER) { engine.renderer.toneMappingExposure = 1.15; engine.film.uniforms.uVignette.value = 0.1; }
 
   const mods = await Promise.all(STATION_FILES.map((f, i) => loadStation(f, i + 1)));
   const metas = mods.map((m, i) => Object.assign({ number: i + 1, walkLimitZ: -2, hotspots: [], benefits: [], tools: [] }, m.meta, { number: i + 1 }));
@@ -74,6 +77,7 @@ async function boot() {
     for (const m of ms) if ((m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) && m.envMapIntensity === 1 && !m.envMap) m.envMapIntensity = 0.25;
   });
 
+  if (!RENDER) { bays[0].reveal = 1; bays[0].revealTarget = 1; } // the start screen looks into stage 1 with its wall lit
   const timeline = buildTimeline(metas);
   const hotspots = createHotspots($('hotspots'), camera, {
     onProgress: () => updatePanelScore(),
@@ -92,8 +96,9 @@ async function boot() {
   // house lights dim as the stage you are on comes alive (VP stages are dark, lit by the wall)
   function houseLights(activeIndex) {
     const r = bays[activeIndex]?.reveal ?? 0;
-    studio.lights.hemi.intensity = 0.6 - 0.38 * r;
-    studio.lights.key.intensity = 0.7 - 0.5 * r;
+    const dim = RENDER ? 1 : 0.55; // house lights dim less outside the rendered film
+    studio.lights.hemi.intensity = 0.6 - 0.38 * r * dim;
+    studio.lights.key.intensity = 0.7 - 0.5 * r * dim;
   }
 
   function updateStations(time, dt, mode, activeIndex, localTimes) {
@@ -120,7 +125,9 @@ async function boot() {
       titleEl.hidden = !tt;
       // clapper-slate title card: sticks, a row of slate fields, the title and a subtitle
       if (tt) {
-        const fields = tt.number > 0 ? [`Scene ${String(tt.number).padStart(2, '0')}`, 'Take 1', 'The Sustainable Set']
+        // the rendered film keeps its clapper-slate fields; the live film uses a plain stage number
+        const fields = !RENDER ? (tt.number > 0 ? [`Stage ${tt.number} of ${metas.length}`] : [])
+          : tt.number > 0 ? [`Scene ${String(tt.number).padStart(2, '0')}`, 'Take 1', 'The Sustainable Set']
           : tt.number < 0 ? ['Next', 'Footprint calculator'] : ['Prod.', 'A film about virtual production'];
         titleEl.innerHTML = `<div class="tc-sticks"></div><div class="tc-board"><div class="tc-n">${fields.map((f) => `<span>${f}</span>`).join('')}</div><div class="tc-t">${tt.title}</div><div class="tc-s">${tt.subtitle || ''}</div></div>`;
       }
@@ -128,6 +135,7 @@ async function boot() {
     // on-screen display in the letterbox bars: scene slug and timecode (a pure function of film time)
     const ai = timeline.activeAt(t), m = metas[ai];
     const scene = m ? `SC ${String(m.number).padStart(2, '0')} · ${m.title.toUpperCase()}` : '';
+    if (!RENDER) return; // the burnt-in slug and timecode belong to the rendered film only
     if (osd.scene.textContent !== scene) osd.scene.textContent = scene;
     osd.tc.innerHTML = `<b>●</b>${timecode(t)}`;
   }
@@ -169,13 +177,11 @@ async function boot() {
   camera.position.set(...START.pos);
   walker.lookAt(new THREE.Vector3(...START.look));
   ui = createUI({ camera, walker, hotspots, bays, metas, regs, baseFov: camera.fov });
-  const pad2 = (n) => String(n).padStart(2, '0');
 
   // intro slate + stage strip
-  $('intro-count').textContent = pad2(metas.length);
   $('intro-maxkey').textContent = String(Math.min(9, metas.length));
-  $('intro-stations').innerHTML = metas.map((m) => `<li><b>${pad2(m.number)}</b><span><strong>${m.title}</strong><span>${m.subtitle || ''}</span></span></li>`).join('');
-  $('stations').innerHTML = metas.map((m, i) => `<button type="button" data-i="${i}" aria-label="Stage ${m.number}: ${m.title}"><b>SC ${pad2(m.number)}</b><span>${m.title}</span><i></i></button>`).join('')
+  $('intro-stations').innerHTML = metas.map((m) => `<li><b>${m.number}</b><span><strong>${m.title}</strong><span>${m.subtitle || ''}</span></span></li>`).join('');
+  $('stations').innerHTML = metas.map((m, i) => `<button type="button" data-i="${i}" aria-label="Stage ${m.number}: ${m.title}"><b>Stage ${m.number}</b><span>${m.title}</span><i></i></button>`).join('')
     + '<button type="button" data-i="end"><b>Next</b><span>Count the cost</span></button>';
 
   let mode = 'menu';
@@ -196,6 +202,7 @@ async function boot() {
     setWalking(false); ui.resetProjection(W, H);
   }
   function startWalk() {
+    if (!bays[0].visited) { bays[0].reveal = 0; bays[0].revealTarget = 0; } // stage 1 still starts bare on the walk
     const p = savedPose || { pos: new THREE.Vector3(...START.pos), look: new THREE.Vector3(...START.look) };
     if (p.pos.x > HALL.maxX - 8 && p.pos.z > 9) { p.pos.x = HALL.maxX - 10; p.look.set(HALL.maxX - 42, 1.9, p.pos.z); } // not straight back into the exit
     camera.position.copy(p.pos).setY(1.65); walker.lookAt(p.look); walker.stop(); walker.enabled = true;
@@ -220,7 +227,7 @@ async function boot() {
     capEl.innerHTML = ''; titleEl.hidden = true; lastCap = ''; lastTitle = '';
     $('end-score').innerHTML = metas.map((m) => {
       const p = hotspots.progress(m);
-      return `<span><b>${pad2(m.number)} ${m.title}</b><em>${p.done ? `${p.right}/${p.total} correct` : 'not tried'}</em></span>`;
+      return `<span><b>${m.number}. ${m.title}</b><em>${p.done ? `${p.right}/${p.total} correct` : 'not tried'}</em></span>`;
     }).join('');
     $('btn-back').focus();
   }
@@ -271,7 +278,7 @@ async function boot() {
   });
 
   const clock = new THREE.Clock();
-  $('loading').textContent = 'Ready. Doors open.';
+  $('loading').textContent = 'Ready.';
   $('btn-walk').disabled = false; $('btn-film').disabled = false;
   if (!RENDER && params.get('mode') === 'film') startFilm(); // deep link from the Displaced AI site: open straight into the film
   window.__app = { bays, timeline, walker, startFilm, startWalk, camera, ui, hotspots, regs, glideToStage, setFilmTime: (t) => { filmT = t; } };
@@ -290,9 +297,11 @@ async function boot() {
       }
     } else {
       if (mode === 'walk') walker.update(dt);
-      else { // menu / end: slow drift
-        camera.position.set(-86 + Math.sin(time * 0.05) * 2, 2.2, 13);
-        camera.lookAt(-60, 2.5, 0);
+      else { // menu / end: a slow drift in front of stage 1 with its wall lit, framed to the right of the start board
+        const o = bays[0].origin;
+        if (!bays[0].visited) bays[0].revealTarget = 1;
+        camera.position.set(o.x - 3.2 + Math.sin(time * 0.05) * 0.6, 1.8, 9.2);
+        camera.lookAt(o.x + 2.6, 2.7, -8);
       }
       const b = mode === 'walk' ? bayAt(camera.position, bays) : null;
       if (mode === 'walk' && b !== current) enterBay(b);

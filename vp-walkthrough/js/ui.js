@@ -90,8 +90,10 @@ export function postUpdate(reg) {
 
 // ---------------------------------------------------------------------------------------------------------------
 // rough on-stage power model (kW) for the meter; emission factors match stations/led-lighting.js
-const FACTORS = { grid: 0.20, battery: 0.22, diesel: 0.81 }; // kg CO2e per kWh
-const WALL_KW = 30;      // ~200 m² LED volume at typical content brightness
+// kg CO2 per kWh: GB grid 2024 average (NESO, 125 g), the same through a battery at an assumed 90 % round trip, and a
+// generator assumed to burn 0.3 L of diesel per kWh at 2.69 kg CO2 per litre (US EPA)
+const FACTORS = { grid: 0.125, battery: 0.139, diesel: 0.81 };
+const WALL_KW = 30;      // assumption for the model: a large LED volume at full output (not a measured figure)
 const RENDER_KW = 4;     // render nodes, media servers, tracking, processors while the wall is live
 const IDLE_KW = 0.8;     // processors and tracking with the wall dark
 const METER_MAX_KG = 400; // full scale of the meter, kg CO2e per 10-hour day
@@ -156,7 +158,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
     if (reg.vols.length) layersEl.append(toggle('wall', 'LED wall', 'The virtual world'));
     if (reg.fixtures.length || reg.lights.length) layersEl.append(toggle('lights', 'Stage lights', 'Practical fixtures'));
     if (reg.particles.length) layersEl.append(toggle('particles', 'Particles & FX', 'Snow, rain, dust'));
-    reg.layers.forEach((l) => layersEl.append(key(l.label, l.kind === 'ai' ? 'AI layer' : l.kind === 'virtual' ? 'On the wall' : l.kind === 'physical' ? 'On the floor' : '', l.on, (el) => {
+    reg.layers.forEach((l) => layersEl.append(key(l.label, l.kind === 'ai' ? 'Made with AI' : l.kind === 'virtual' ? 'On the wall' : l.kind === 'physical' ? 'On the floor' : '', l.on, (el) => {
       l.on = !l.on; el.setAttribute('aria-pressed', String(l.on)); reg.applied = false;
     })));
     layersEl.append(key('Director’s monitor', 'See the shot through the tracked camera', null, () => toggleCamView(), 'action'));
@@ -188,7 +190,6 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
       walker.glideTo([p.pos.x, p.pos.y, p.pos.z], [p.look.x, p.look.y, p.look.z], reduceMQ?.matches ? 0.35 : 1.3);
       fovTarget = 30;
       $('camview').hidden = false;
-      $('cv-lens').textContent = '35 mm · T2.8 · 24 fps';
       if (b.revealTarget < 1) { b.revealTarget = 1; b.revealFast = false; syncEnds(); }
     } else if (!on && camView) {
       const { back } = camView;
@@ -251,7 +252,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
   const identifyOn = () => markers;
   function setMarkers(on) {
     markers = on; const b = $('btn-identify');
-    b.setAttribute('aria-pressed', String(on)); b.innerHTML = `Markers <b>${on ? 'on' : 'off'}</b>`;
+    b.setAttribute('aria-pressed', String(on)); b.innerHTML = `Markers: <b>${on ? 'on' : 'off'}</b>`;
     $('hotspots').hidden = !on; hotspots.closeCard();
     if (!on && spot) setQuizMode('identify');
   }
@@ -261,7 +262,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
   document.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => {
     source = b.dataset.src;
     document.querySelectorAll('[data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    if (source === 'diesel') toast('<b>Diesel</b>About four times the CO₂ of UK grid power for the same kWh, plus fumes and noise.', 'no', 4200);
+    if (source === 'diesel') toast('<b>Diesel</b>In this model about six times the CO₂ per kWh of the 2024 GB grid, plus fumes and noise on set.', 'no', 4200);
   }));
 
   // collapse / expand (bottom sheet on phones)
@@ -283,27 +284,29 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
     panel.classList.toggle('no-bay', !b);
     panel.querySelectorAll('.mod, .prose').forEach((el) => { el.hidden = !b && !el.classList.contains('prose'); });
     if (!b) {
-      $('p-eyebrow').textContent = 'Corridor'; $('p-take').textContent = '';
+      $('p-eyebrow').textContent = 'Corridor';
       $('p-title').textContent = 'Studio floor'; $('p-sub').textContent = 'Walk into a stage, or pick one from the strip.';
       $('p-summary').textContent = 'Every stage starts bare. Inside, drag the fader to bring up the virtual world, switch parts of the set on and off, and identify what is real.';
       $('slug').innerHTML = 'Corridor';
+      $('mod-sources').hidden = true;
       return;
     }
     const m = b.meta;
     b.takes = (b.takes || 0) + 1;
-    $('p-eyebrow').textContent = `SC ${String(m.number).padStart(2, '0')}`;
-    $('p-take').textContent = `Take ${b.takes}`;
+    $('p-eyebrow').textContent = `Stage ${m.number} of ${metas.length}`;
     $('p-title').textContent = m.title; $('p-sub').textContent = m.subtitle || '';
     $('p-summary').textContent = m.summary || '';
     $('p-benefits').innerHTML = (m.benefits || []).map((x) => `<li>${x}</li>`).join('');
     $('p-tools').innerHTML = (m.tools || []).map((x) => `<li>${x}</li>`).join('');
+    $('p-sources').innerHTML = (m.sources || []).map((x) => `<li>${x}</li>`).join('');
+    $('mod-sources').hidden = !(m.sources && m.sources.length);
     $('p-controls').replaceChildren(uiHost);
-    $('slug').innerHTML = `<b>SC ${String(m.number).padStart(2, '0')}</b>${m.title}`;
+    $('slug').innerHTML = `<b>Stage ${m.number}</b>${m.title}`;
     buildLayers(b);
     fillAll(panel);
     syncEnds();
     const note = regs[b.index].power.note;
-    $('pw-note').textContent = note || 'Rough on-stage load only. AI training, cloud rendering and making the hardware are extra: that is the next chapter.';
+    $('pw-note').textContent = note || 'A rough model, not a measurement: about 30 kW for the LED wall at full output, plus render computers and lights. AI, cloud rendering and making the hardware are extra: stage 6 follows them.';
   }
 
   function updateScore(b) {
@@ -318,7 +321,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
   }
 
   // ---------- per frame ----------
-  let lastKw = -1, tcLast = '', lastTarget = -1;
+  let lastKw = -1, lastTarget = -1;
   function powerFrame() {
     if (!current) return;
     const reg = regs[current.index];
@@ -370,7 +373,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
     if (camView) { camView = null; $('camview').hidden = true; walker.enabled = true; }
   }
 
-  function frame(dt, time, W, H) {
+  function frame(dt, time, W, H) { // eslint-disable-line no-unused-vars
     applyProjection(dt, W, H);
     // markers under the UI are hidden (so the visible ones can always be tapped)
     if (++occTick % 4 === 0 || !occluders.length) {
@@ -383,10 +386,6 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
     }
     if (current) { const t = current.revealTarget; if (t !== lastTarget) { lastTarget = t; syncEnds(); } }
     $('wipe-out').textContent = `${current ? Math.round(current.reveal * 100) : 0}%`;
-    const live = !!current && current.reveal > 0.02;
-    const tl = $('tally'); if (tl.classList.contains('rec') !== live) { tl.classList.toggle('rec', live); $('tally-t').textContent = live ? 'REC' : 'STBY'; }
-    const tc = timecode(time);
-    if (tc !== tcLast) { $('tc').textContent = tc; tcLast = tc; }
     powerFrame();
     if (camView && current !== camView.bay) toggleCamView(false);
     return occluders;

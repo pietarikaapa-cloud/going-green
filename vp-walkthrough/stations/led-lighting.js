@@ -15,9 +15,9 @@ const RIGS = {
   led: { name: 'LED rig', detail: '3 × LED soft panel + light from the LED wall', kw: 3 * 0.45 },
 };
 const SOURCES = {
-  diesel: { name: 'Diesel generator', f: 0.3 * 2.7 },   // 0.3 L/kWh × 2.7 kg CO2/L = 0.81 kg/kWh
-  grid: { name: 'Grid (UK mains)', f: 0.20 },           // UK grid ≈ 0.2 kg CO2e/kWh
-  battery: { name: 'Battery, charged from grid', f: 0.20 / 0.9 }, // ≈ 90 % round trip
+  diesel: { name: 'Diesel generator', f: 0.3 * 2.69 },  // assumed 0.3 L per kWh × 2.69 kg CO2 per litre (US EPA: 10,180 g per US gallon)
+  grid: { name: 'Grid (GB mains)', f: 0.125 },          // NESO: GB grid averaged 125 g CO2/kWh in 2024
+  battery: { name: 'Battery, charged from grid', f: 0.125 / 0.9 }, // assumed 90 % round trip
 };
 const COP = 3; // air-conditioning: about 1 kW of electricity removes 3 kW of heat
 
@@ -32,19 +32,21 @@ export const meta = {
   subtitle: 'Less power, less heat, no diesel',
   summary: 'A café window set lit two ways: tungsten fresnels and an HMI on a diesel generator, or LED panels plus the LED wall itself on grid or battery power. The readout shows the power, energy, emissions and heat of each rig for a shoot day.',
   benefits: [
-    'An LED panel gives roughly the light of a 2 kW tungsten fresnel for about a quarter of the power, and adds far less heat, so less air-conditioning.',
-    'LEDs are dimmable and colour-tunable, so fewer gels, fewer lamp changes and fewer fixtures on the truck.',
-    'On a VP stage the LED wall is also a light source: the sunset on the wall lights the set with matching colour.',
-    'Running lights from the grid or a battery instead of a diesel generator is one of the biggest single on-set emission cuts (about 0.8 vs 0.2 kg CO2e per kWh).',
+    'LED panels turn more of their power into light and less into heat than tungsten lamps, so the set needs less power and less air-conditioning.',
+    'LEDs dim and change colour at the fixture, so fewer gels, lamp changes and fixtures on the truck.',
+    'On a virtual production stage the LED wall is also a light source: the sunset on the wall lights the set in matching colour.',
+    'Running lights from the grid instead of a diesel generator cuts emissions per kWh: in this model about 0.81 kg CO₂ for diesel against 0.125 kg for the 2024 GB grid.',
   ],
   tools: [
-    'LED volume, about 200 m² of 0.5 m modules (draws tens of kW itself)',
-    'Real-time engine scene and render nodes driving the wall',
-    '2 kW tungsten fresnels (×3) and a 2.5 kW HMI (≈2.7 kW with ballast)',
-    'LED soft panels (×3, ≈0.45 kW each)',
-    'Diesel generator: ≈0.3 L per kWh, 2.7 kg CO2 per litre',
-    'UK grid electricity: ≈0.2 kg CO2e per kWh (government conversion factors)',
-    'Battery power unit charged from the grid (≈90 % round trip)',
+    'LED volume and the render computers driving it (not included in the readout)',
+    'Tungsten fresnels (3 × 2 kW) and an HMI (2.5 kW, counted as 2.7 kW with its ballast)',
+    'LED soft panels (3, counted as 0.45 kW each)',
+    'Diesel generator or grid power, with or without a battery unit',
+  ],
+  sources: [
+    'NESO (2025) Britain\'s Electricity Explained: 2024 Review. GB grid average 125 g CO₂/kWh in 2024. neso.energy',
+    'US EPA, Greenhouse gas emissions from a typical passenger vehicle: burning a US gallon of diesel emits 10,180 g CO₂ (≈2.69 kg per litre). epa.gov',
+    'Assumptions of this model, not measured figures: lamp wattages above, a generator burning 0.3 L of diesel per kWh, a battery returning 90% of the energy put in, and air-conditioning moving 3 kW of heat per kW of electricity.',
   ],
   walkLimitZ: -1.5,
   hotspots: [
@@ -55,13 +57,13 @@ export const meta = {
     { id: 'sea', label: 'Golden-hour seafront', kind: 'virtual', pos: [-6.5, 3.6, -8.6],
       text: 'The promenade, sea and town exist only in the real-time scene. Golden hour lasts all day, so no reshoots chasing the sun.' },
     { id: 'tungsten', label: 'Tungsten fresnels and HMI', kind: 'tech', pos: [-3.7, 2.75, -0.6],
-      text: 'Classic film lamps: a 2 kW tungsten fresnel turns most of its power into heat. Bright, hot and power-hungry.' },
+      text: 'Classic film lamps. A tungsten lamp turns most of its power into heat, so it is hot as well as bright.' },
     { id: 'ledpanel', label: 'LED soft panel', kind: 'tech', pos: [3.1, 3.0, 0.9],
-      text: 'About a quarter of the power of a tungsten lamp for similar light, little heat, and colour and brightness set from a dial.' },
+      text: 'In this model each panel is counted at 0.45 kW against 2 kW for a tungsten fresnel. Colour and brightness are set at the panel.' },
     { id: 'generator', label: 'Diesel generator', kind: 'tech', pos: [10.6, 2.0, 3.2],
-      text: 'Burns about 0.3 litres of diesel per kWh, roughly 0.8 kg CO2 per kWh, plus noise and fumes. Often the largest on-set source.' },
+      text: 'Every litre of diesel burnt releases about 2.7 kg of CO₂ (US EPA), plus noise and fumes near the set.' },
     { id: 'battery', label: 'Battery power cart', kind: 'tech', pos: [-9.3, 1.6, 2.3],
-      text: 'Stores grid electricity (about 0.2 kg CO2e per kWh in the UK) and runs the LED rig silently, with no exhaust.' },
+      text: 'Stores grid electricity (125 g CO₂ per kWh on average in Great Britain in 2024, NESO) and runs the LED rig silently, with no exhaust.' },
   ],
   film: {
     duration: 32,
@@ -76,9 +78,9 @@ export const meta = {
     captions: [
       { t: 1, d: 5.6, text: 'A café window set. Through the glass, a golden-hour seafront appears on the LED wall.' },
       { t: 7, d: 6, text: 'First, a conventional rig: tungsten fresnels and an HMI, run from a diesel generator. Hot and bright.' },
-      { t: 13.4, d: 6, text: 'Now soft LED panels. For similar light they use roughly a quarter of the power and add little heat.' },
-      { t: 19.8, d: 5.6, text: 'The sunset on the wall lights the set too. On battery power, lighting emissions fall by over 90%.' },
-      { t: 25.8, d: 5.8, text: 'But the LED wall itself draws tens of kilowatts. Next, you will calculate that footprint.' },
+      { t: 13.4, d: 6, text: 'Now soft LED panels. They use much less power for the same scene and add little heat.' },
+      { t: 19.8, d: 5.6, text: 'The sunset on the wall lights the set too. In this example, lighting emissions fall by over 90%.' },
+      { t: 25.8, d: 5.8, text: 'But the LED wall itself also draws power. Next, you will estimate that footprint.' },
     ],
   },
 };
@@ -276,7 +278,7 @@ function makeReadout(kit) {
   const c = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   const base = calc(RIGS.conv.kw, SOURCES.diesel.f, 10, 1);
-  const SANS = '"Schibsted Grotesk", Arial, sans-serif', MONO = '"IBM Plex Mono", monospace';
+  const SANS = '"Barlow Condensed", Arial, sans-serif', MONO = SANS;
   let lastKey = '';
   const fmt = (v, d) => (v < 10 ? v.toFixed(d) : Math.round(v).toString());
   function tile(x, y, w, h, label, value, unit, sub, accent) {
@@ -295,9 +297,7 @@ function makeReadout(kit) {
     c.fillStyle = '#0a0d10'; c.fillRect(0, 0, W, H);
     // header
     c.fillStyle = '#f3c63f'; c.fillRect(0, 0, W, 6);
-    c.fillStyle = '#9aa7ad'; c.font = `600 26px ${MONO}`; c.fillText('SET LIGHTING · LIVE POWER READOUT', 40, 52);
-    c.fillStyle = '#f3c63f'; c.fillRect(W - 250, 24, 210, 40);
-    c.fillStyle = '#0a0d10'; c.font = `700 26px ${MONO}`; c.fillText('APPROXIMATE', W - 236, 53);
+    c.fillStyle = '#9aa7ad'; c.font = `600 26px ${MONO}`; c.fillText('Lighting power for this set', 40, 52);
     c.fillStyle = '#f4f2ea'; c.font = `800 50px ${SANS}`; c.fillText(v.rigName, 40, 122);
     const rw = c.measureText(v.rigName).width;
     c.fillStyle = '#c8cfcf'; c.font = `400 30px ${SANS}`; c.fillText(v.rigDetail, 60 + rw, 120);
@@ -305,19 +305,19 @@ function makeReadout(kit) {
     c.fillText(`Power: ${v.srcName}  ·  ${v.hours} h shoot day`, 40, 166);
     // tiles
     const hot = v.kw > 4;
-    tile(40, 190, 590, 220, 'LIGHTING POWER', v.kw.toFixed(1), 'kW', `${v.rigShort}`, hot ? '#ff8a3d' : '#7fd36a');
-    tile(650, 190, 590, 220, `ENERGY · ${v.hours} H DAY`, fmt(v.kwh, 1), 'kWh', v.diesel ? `≈ ${v.litres.toFixed(0)} litres of diesel` : 'from the grid', hot ? '#ff8a3d' : '#7fd36a');
+    tile(40, 190, 590, 220, 'Lighting power', v.kw.toFixed(1), 'kW', `${v.rigShort}`, hot ? '#ff8a3d' : '#7fd36a');
+    tile(650, 190, 590, 220, `Energy, ${v.hours}-hour day`, fmt(v.kwh, 1), 'kWh', v.diesel ? `≈ ${v.litres.toFixed(0)} litres of diesel` : 'from the grid', hot ? '#ff8a3d' : '#7fd36a');
     const cfrac = Math.min(1, v.co2 / Math.max(1e-6, base.co2 * v.hours / 10));
-    tile(40, 425, 590, 220, 'CO2e PER DAY', fmt(v.co2, 1), 'kg', null, v.co2 > 20 ? '#ff6a3d' : '#7fd36a');
+    tile(40, 425, 590, 220, 'CO₂ per day', fmt(v.co2, 1), 'kg', null, v.co2 > 20 ? '#ff6a3d' : '#7fd36a');
     // bar vs conventional + diesel
     c.fillStyle = '#263038'; c.fillRect(74, 616, 300, 14);
     c.fillStyle = v.co2 > 20 ? '#ff7a45' : '#7fd36a'; c.fillRect(74, 616, 300 * cfrac, 14);
     c.fillStyle = '#9aa7ad'; c.font = `400 22px ${MONO}`; c.fillText(`${Math.round(cfrac * 100)}% of tungsten + diesel`, 74, 608);
-    tile(650, 425, 590, 220, 'HEAT INTO THE ROOM', v.heat.toFixed(1), 'kW', `≈ ${(v.heat / 2).toFixed(1)} fan heaters · +${v.cool.toFixed(1)} kW cooling`, hot ? '#ff8a3d' : '#7fd36a');
+    tile(650, 425, 590, 220, 'Heat into the room', v.heat.toFixed(1), 'kW', `needs about ${v.cool.toFixed(1)} kW of air-conditioning`, hot ? '#ff8a3d' : '#7fd36a');
     // assumptions
     c.fillStyle = '#7d898f'; c.font = `400 19px ${MONO}`;
-    c.fillText('Assumptions: LED panel ≈ 0.45 kW for the light of a 2 kW tungsten fresnel · HMI 2.5 kW ≈ 2.7 kW with ballast', 40, 676);
-    c.fillText('Diesel 0.3 L/kWh × 2.7 kg CO2/L ≈ 0.81 kg/kWh · UK grid ≈ 0.20 kg CO2e/kWh · battery ≈ 0.22 · LED wall not included', 40, 704);
+    c.fillText('Model assumptions: LED panel 0.45 kW, tungsten fresnel 2 kW, HMI 2.7 kW with ballast, generator 0.3 L of diesel per kWh.', 40, 676);
+    c.fillText('Diesel 2.69 kg CO₂ per litre (US EPA). GB grid 125 g CO₂/kWh in 2024 (NESO). The LED wall is not included.', 40, 704);
     tex.needsUpdate = true;
   }
   return { tex, draw };
