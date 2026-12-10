@@ -17,19 +17,20 @@ export const GRIDS = [
   { id: 'ireland', name: 'Ireland', kind: 'gas, wind', g: 224 },   // EPA Ireland: power generation 2024
   { id: 'coal', name: 'Poland', kind: 'mostly coal', g: 662 },     // Ember, via Statista: Poland 2023
 ];
-// PUE: Google fleet average 2024 (1.09) and the industry average from the Uptime Institute survey 2024 (1.56)
-const PUE = [1.09, 1.56, 1.56];
-// Per-unit IT energy [low, central, high] in kWh. 'cloud' tools run in a data centre (PUE applied),
-// 'studio' tools run on the stage's own grid.
+// PUE: Google fleet average 2025 (1.09) and the industry average from the Uptime Institute 2025 survey (1.54), both as given
+// on datacenters.google/efficiency. Applied only to tools whose figure is IT energy alone (total: false).
+const PUE = [1.09, 1.54, 1.54];
+// Per-unit energy [low, central, high] in kWh. 'cloud' tools run in a data centre (PUE applied unless the source figure
+// already includes data-centre overhead: total: true), 'studio' tools run on the stage's own grid.
 export const TOOLS = [
   { id: 'img', label: 'AI crowd and backdrop images', unit: 'images', min: 0, max: 2000, step: 50, def: 500, where: 'cloud', kwh: [0.00145, 0.0029, 0.0058],
-    note: 'About 2.9 kWh per 1,000 generated images, the average measured by Luccioni, Jernite & Strubell (2023). Low and high are half and double that (our spread).' },
-  { id: 'vid', label: 'AI video generated', unit: 's', min: 0, max: 120, step: 5, def: 30, where: 'cloud', kwh: [0.095, 0.19, 0.38],
-    note: 'About 3.4 MJ (0.94 kWh) for one 5-second clip from an open video model (MIT Technology Review, May 2025), so ≈0.19 kWh per second. Low and high are half and double.' },
-  { id: 'txt', label: 'Chatbot questions (scripts, schedules)', unit: 'questions', min: 0, max: 5000, step: 100, def: 1000, where: 'cloud', kwh: [0.0001, 0.00024, 0.003],
-    note: '0.24 Wh for a median Gemini text prompt (0.10 Wh counting the chips alone; Google 2025) up to ≈3 Wh, the older estimate quoted by de Vries (2023).' },
-  { id: 'led', label: 'LED volume shoot days (8 h)', unit: 'days', min: 0, max: 20, step: 1, def: 1, where: 'studio', kwh: [400, 700, 1200],
-    note: 'Assumption for this exercise, not a measured figure: an 8-hour day of a large LED wall with its processors. Ask a stage for its metered figure.' },
+    note: 'About 2.9 kWh per 1,000 generated images, the average measured by Luccioni, Jernite & Strubell (2024). Low and high are half and double that (our spread).' },
+  { id: 'vid', label: 'AI video generated', unit: 's', min: 0, max: 120, step: 5, def: 30, where: 'cloud', total: true, kwh: [0.095, 0.19, 0.38],
+    note: 'About 3.4 MJ (0.94 kWh) for one 5-second clip from an open video model, cooling and other overhead included (MIT Technology Review, May 2025), so ≈0.19 kWh per second. Low and high are half and double. No PUE is added.' },
+  { id: 'txt', label: 'Chatbot questions (scripts, schedules)', unit: 'questions', min: 0, max: 5000, step: 100, def: 1000, where: 'cloud', total: true, kwh: [0.00024, 0.0003, 0.003],
+    note: 'From 0.24 Wh, a median Gemini text prompt with data-centre overhead included (Google 2025, a company self-report), through about 0.3 Wh, an estimate for a GPT-4o query (Epoch AI 2025), up to ≈3 Wh, the older estimate quoted by de Vries (2023). No PUE is added.' },
+  { id: 'led', label: 'LED volume shoot days (8 h)', unit: 'days', min: 0, max: 20, step: 1, def: 1, where: 'studio', kwh: [136, 272, 544],
+    note: 'Assumption for this exercise, not a measured figure: a large LED wall drawing about 30 kW at full output plus 4 kW for its render computers and processors, so about 270 kWh in an 8-hour day (the same assumption as the power meter). Low and high are half and double. Ask a stage for its metered figure.' },
   { id: 'rnd', label: 'Cloud render farm', unit: 'GPU node-hours', min: 0, max: 2000, step: 25, def: 200, where: 'cloud', kwh: [0.4, 0.7, 1.5],
     note: 'Assumption for this exercise: a busy GPU render node drawing 0.4 to 1.5 kW. Check the rating of the machines you hire.' },
 ];
@@ -41,7 +42,7 @@ export function ledger(values, studioId, dcId) {
   const rows = TOOLS.map((t) => {
     const n = values[t.id] ?? t.def;
     const grid = t.where === 'cloud' ? dc : st;
-    const e = [0, 1, 2].map((k) => n * t.kwh[k] * (t.where === 'cloud' ? PUE[k] : 1));
+    const e = [0, 1, 2].map((k) => n * t.kwh[k] * (t.where === 'cloud' && !t.total ? PUE[k] : 1));
     return { t, n, kwh: e, co2: e.map((x) => x * grid.g / 1000) };
   });
   const sum = (f) => rows.reduce((a, r) => a + f(r), 0);
@@ -68,7 +69,7 @@ export const meta = {
   summary: 'The LED wall and the AI tools do not remove a film\'s footprint. They move it into data centres, onto power grids, into cooling water, mines and e-waste. Follow it out of the stage, then use the footprint ledger to estimate this production\'s use and change where the computing runs.',
   benefits: [
     'Where you compute matters: the same job emits about 20 times more CO₂ on Poland\'s coal-heavy grid (662 g/kWh) than on Norway\'s hydro grid (about 30 g/kWh).',
-    'Generating images costs far more energy than classifying text or images: about 2.9 kWh per 1,000 generated images on average (Luccioni et al. 2023). Generate fewer, better-chosen takes.',
+    'Generating images costs far more energy than classifying text or images: about 2.9 kWh per 1,000 generated images on average (Luccioni et al. 2024). Generate fewer, better-chosen takes.',
     'Data centres used about 415 TWh in 2024, around 1.5% of the world\'s electricity. The IEA projects about 945 TWh by 2030.',
     'Keeping hardware longer and recycling it properly matters: the world produced 62 million tonnes of e-waste in 2022, and only 22.3% was documented as collected and recycled.',
   ],
@@ -76,24 +77,26 @@ export const meta = {
   sources: [
     'IEA (2025) Energy and AI, executive summary: data centres ≈415 TWh in 2024 (≈1.5% of global electricity), ≈945 TWh in 2030 (Base Case). iea.org/reports/energy-and-ai',
     'Luccioni, Jernite & Strubell (2024, preprint 2023) Power Hungry Processing: Watts Driving the Cost of AI Deployment? ACM FAccT. Image generation ≈2.9 kWh per 1,000 inferences. arxiv.org/abs/2311.16863',
-    'MIT Technology Review (20 May 2025) We did the math on AI\'s energy footprint: ≈3.4 MJ for a 5-second clip from an open video model.',
-    'Google (Aug 2025) Measuring the environmental impact of delivering AI at Google scale: median Gemini text prompt 0.24 Wh (0.10 Wh active chips only). arxiv.org/abs/2508.15734',
+    'O\'Donnell & Crownhart (20 May 2025) We did the math on AI\'s energy footprint. Here\'s the story you haven\'t heard. MIT Technology Review: ≈3.4 MJ for a 5-second clip from an open video model, counting cooling and other overhead. technologyreview.com',
+    'You (7 Feb 2025) How much energy does ChatGPT use? Epoch AI, Gradient Updates: roughly 0.3 Wh for a typical GPT-4o query (an estimate). epoch.ai',
+    'Elsworth et al. (Google, Aug 2025) Measuring the environmental impact of delivering AI at Google scale: median Gemini text prompt 0.24 Wh including data-centre overhead (0.10 Wh active chips only). A company self-report. arxiv.org/abs/2508.15734',
     'de Vries (2023) The growing energy footprint of artificial intelligence. Joule 7(10): about 3 Wh per LLM interaction (estimate quoted from Alphabet).',
-    'Li, Yang, Islam & Ren (2023) Making AI Less "Thirsty". GPT-3 training in Microsoft\'s US data centres could directly evaporate ≈700,000 L of fresh water (estimate). arxiv.org/abs/2304.03271',
-    'Uptime Institute (2024) Global Data Center Survey: average PUE 1.56. Google, Data centre efficiency: fleet PUE 1.09 in 2024. datacenters.google/efficiency',
-    'CSO Ireland (2024) Data Centres Metered Electricity Consumption 2023: 21% of all metered electricity. cso.ie',
-    'EPRI (2024) Powering Intelligence: data centres about a quarter of Virginia\'s electric load in 2023. epri.com',
+    'Li, Yang, Islam & Ren (2023) Making AI Less "Thirsty", accepted by Communications of the ACM. Training GPT-3 in Microsoft\'s US data centres could use 5.4 million litres of water in total, including ≈700,000 L evaporated on site (estimate). arxiv.org/abs/2304.03271',
+    'Google, Data centre efficiency: fleet PUE 1.09 in 2025, and the Uptime Institute 2025 Global Data Center Survey average of 1.54, as quoted there. datacenters.google/efficiency',
+    'CSO Ireland (2026) Data Centres Metered Electricity Consumption 2025: 23% of all metered electricity in 2025 (22% in 2024). cso.ie',
+    'EPRI (2024) Powering Intelligence: data centres about a quarter of Virginia\'s electricity consumption in 2023. epri.com',
     'Baldé et al. (2024) Global E-waste Monitor 2024, ITU/UNITAR: 62 million tonnes in 2022, 22.3% documented as collected and recycled. itu.int',
     'USGS (2026) Mineral Commodity Summaries, Cobalt: DR Congo ≈73% of world mined cobalt. pubs.usgs.gov',
-    'Grid intensity: NESO (2025) Britain\'s Electricity Explained: 2024 Review, 125 g/kWh; EPA Ireland, 224 g/kWh in 2024; Electricity Maps, Norway 2024 ≈30 g/kWh; Ember via Statista, Poland 662 g/kWh in 2023.',
-    'Ofgem typical domestic consumption values: 2,500 kWh of electricity a year from 1 July 2026. ofgem.gov.uk',
+    'USGS (2026) Mineral Commodity Summaries, Gallium: gallium arsenide and gallium nitride are used to make integrated circuits, which took 73% of US gallium consumption. pubs.usgs.gov',
+    'Grid intensity: NESO (2025) Britain\'s Electricity Explained: 2024 Review, 125 g/kWh; EPA Ireland (2026) Ireland\'s Final Greenhouse Gas Emissions 1990–2024, 224 g/kWh in 2024; Electricity Maps, Grid in Review 2025: Norway, about 30 g/kWh in 2024 (production-based); Ember (2024) European Electricity Review, Poland 662 g/kWh in 2023.',
+    'Ofgem (2026) Review of typical domestic consumption values, decision: a medium household uses 2,500 kWh of electricity a year, from 1 July 2026. ofgem.gov.uk',
   ],
   walkLimitZ: -2,
   hotspots: [
     { id: 'led-wall', label: 'LED volume', kind: 'tech', pos: [0, 6.3, -9.4], filmT: [2, 9],
       text: 'The wall, its processors and the render computers at the brain bar run all shoot day. Ask the stage for its metered use; the ledger lets you try different figures.' },
     { id: 'ai-backdrop', label: 'Generated desert backdrop', kind: 'ai', pos: [-4.5, 2.6, -9.6], filmT: [7, 11.2],
-      text: 'An image model made this plate. On average a generated image takes about 3 Wh in a data centre (Luccioni et al. 2023), so hundreds of variations add up.' },
+      text: 'On a real stage a plate like this could come from an image model. On average a generated image takes about 3 Wh in a data centre (Luccioni et al. 2024), so hundreds of variations add up.' },
     { id: 'server-aisle', label: 'Hyperscale data hall', kind: 'virtual', pos: [2.4, 2.4, -9.9], filmT: [13, 22],
       text: 'Only on the wall: an aisle between rows of GPU servers. This is where the electricity for generated images, video and chatbot answers is used.' },
     { id: 'ledger', label: 'Footprint ledger display', kind: 'physical', pos: [6.3, 2.1, 0.6], filmT: [22.5, 28],
@@ -124,15 +127,15 @@ export const meta = {
     reveal: [{ t: 0, v: 0 }, { t: 1.2, v: 0 }, { t: 5.6, v: 1 }],
     captions: [
       { t: 1.0, d: 5.2, text: 'Stage six follows the power. Every image on these walls was computed on a machine somewhere.' },
-      { t: 6.4, d: 5.0, text: 'This desert was generated by an AI image model. Now follow the electricity it used.' },
+      { t: 6.4, d: 5.0, text: 'On a real stage this desert might come from an AI image model. Follow the electricity it would use.' },
       { t: 12.0, d: 5.6, text: 'Into a data centre. In 2024 data centres used about 415 TWh, roughly 1.5% of the world\'s electricity (IEA).' },
       { t: 17.8, d: 5.2, text: 'The IEA projects that this will more than double, to about 945 TWh by 2030.' },
-      { t: 23.2, d: 5.8, text: 'Per task: a chatbot answer about 0.24 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.' },
+      { t: 23.2, d: 5.8, text: 'Per task: a chatbot answer about 0.24–0.3 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.' },
       { t: 29.2, d: 5.2, text: 'Servers turn all of that into heat. Cooling towers often remove it by evaporating fresh water.' },
       { t: 34.6, d: 5.0, text: 'Training GPT-3 is estimated to have evaporated about 700,000 litres on site (Li et al., 2023).' },
       { t: 39.8, d: 5.0, text: 'Same job, different grid: on Poland\'s coal-heavy power it emits about 20 times more CO₂ than in Norway.' },
-      { t: 45.2, d: 5.6, text: 'Where it lands: data centres used 21% of Ireland\'s metered electricity in 2023, about a quarter of Virginia\'s.' },
-      { t: 51.0, d: 5.4, text: 'Their chips need mined cobalt, copper and gallium. In 2022 the world produced 62 million tonnes of e-waste.' },
+      { t: 45.2, d: 5.6, text: 'Where it lands: data centres used 23% of Ireland\'s metered electricity in 2025, and about a quarter of Virginia\'s in 2023.' },
+      { t: 51.0, d: 5.4, text: 'Electronics need mined cobalt, copper and gallium. In 2022 the world produced 62 million tonnes of e-waste.' },
       { t: 56.6, d: 5.6, text: 'The footprint does not vanish. It is displaced: to grids, water, mines and e-waste sites far from the set.' },
     ],
   },
@@ -708,8 +711,8 @@ export async function create(ctx) {
 
   // ---------------- 3 · where it lands: a globe with arcs from the studio to the places the footprint goes
   const SITES = [
-    { name: 'Ireland', note: 'data centres: 21% of metered electricity, 2023 (CSO)', lon: -6.3, lat: 53.3, c: '#f4c430' },
-    { name: 'Virginia', note: 'data centres: about a quarter of the load, 2023 (EPRI)', lon: -77.5, lat: 39.0, c: '#f4c430' },
+    { name: 'Ireland', note: 'data centres: 23% of metered electricity, 2025 (CSO)', lon: -6.3, lat: 53.3, c: '#f4c430' },
+    { name: 'Virginia', note: 'data centres: about a quarter of electricity use, 2023 (EPRI)', lon: -77.5, lat: 39.0, c: '#f4c430' },
     { name: 'DR Congo', note: 'about 73% of mined cobalt (USGS)', lon: 25.5, lat: -10.7, c: '#ff8a5c' },
     { name: 'Norway', note: 'hydro power, about 30 g CO₂/kWh', lon: 8.5, lat: 60.5, c: '#5fe09a' },
   ];
@@ -867,7 +870,7 @@ export async function create(ctx) {
     root.appendChild(totals);
     const note = document.createElement('p'); note.className = 'aii-note'; root.appendChild(note);
     const det = document.createElement('details');
-    det.innerHTML = `<summary>How these numbers are made, and sources</summary><ul>${TOOLS.map((t) => `<li><b>${t.label}:</b> ${t.note}</li>`).join('')}<li>Cloud tools are multiplied by a data-centre PUE (overhead for cooling and power): 1.56, the industry average, or 1.09 for the low case. Making the hardware is not included.</li>${meta.sources.map((s) => `<li>${s}</li>`).join('')}</ul>`;
+    det.innerHTML = `<summary>How these numbers are made, and sources</summary><ul>${TOOLS.map((t) => `<li><b>${t.label}:</b> ${t.note}</li>`).join('')}<li>Generated images and the render farm are multiplied by a data-centre PUE (overhead for cooling and power): 1.54, the industry average in the Uptime Institute 2025 survey, or 1.09, Google\'s fleet, for the low case. The video and chatbot figures already include that overhead, so no PUE is added to them. Making the hardware is not included.</li>${meta.sources.map((s) => `<li>${s}</li>`).join('')}</ul>`;
     root.appendChild(det);
     function render() {
       const L = ledger(values, sel.studio, sel.dc);

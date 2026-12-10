@@ -6,7 +6,7 @@ import { makeKit, rng, ease } from './kit.js';
 import { createWalker } from './walk.js';
 import { createHotspots } from './hotspots.js';
 import { buildTimeline } from './film.js';
-import { createUI, prepareStageCtx, collectStage, preUpdate, postUpdate, setWalking, timecode } from './ui.js';
+import { createUI, prepareStageCtx, collectStage, preUpdate, postUpdate, setWalking } from './ui.js';
 
 export const STATION_FILES = ['lapland', 'snow-street', 'ai-crowd', 'flood', 'led-lighting', 'ai-impacts'];
 
@@ -126,20 +126,11 @@ async function boot() {
       // clapper-slate title card: sticks, a row of slate fields, the title and a subtitle
       if (tt) {
         // the rendered film keeps its clapper-slate fields; the live film uses a plain stage number
-        const fields = !RENDER ? (tt.number > 0 ? [`Stage ${tt.number} of ${metas.length}`] : [])
-          : tt.number > 0 ? [`Scene ${String(tt.number).padStart(2, '0')}`, 'Take 1', 'The Sustainable Set']
-          : tt.number < 0 ? ['Next', 'Footprint calculator'] : ['Prod.', 'A film about virtual production'];
+        const fields = tt.number > 0 ? [`Stage ${tt.number} of ${metas.length}`] : [];
         titleEl.innerHTML = `<div class="tc-sticks"></div><div class="tc-board"><div class="tc-n">${fields.map((f) => `<span>${f}</span>`).join('')}</div><div class="tc-t">${tt.title}</div><div class="tc-s">${tt.subtitle || ''}</div></div>`;
       }
     }
-    // on-screen display in the letterbox bars: scene slug and timecode (a pure function of film time)
-    const ai = timeline.activeAt(t), m = metas[ai];
-    const scene = m ? `SC ${String(m.number).padStart(2, '0')} · ${m.title.toUpperCase()}` : '';
-    if (!RENDER) return; // the burnt-in slug and timecode belong to the rendered film only
-    if (osd.scene.textContent !== scene) osd.scene.textContent = scene;
-    osd.tc.innerHTML = `<b>●</b>${timecode(t)}`;
   }
-  const osd = { scene: $('osd-scene'), tc: $('osd-tc') };
 
   function filmFrame(t, dt) {
     const { pos, look } = timeline.camAt(t);
@@ -281,6 +272,12 @@ async function boot() {
   $('loading').textContent = 'Ready.';
   $('btn-walk').disabled = false; $('btn-film').disabled = false;
   if (!RENDER && params.get('mode') === 'film') startFilm(); // deep link from The Displacement Machine site: open straight into the film
+  // deep link to one stage (?stage=6 opens the walk in front of stage six, where the footprint ledger is)
+  const deepStage = Math.floor(+params.get('stage'));
+  if (!RENDER && params.get('mode') !== 'film' && deepStage >= 1 && deepStage <= bays.length) {
+    savedPose = { pos: new THREE.Vector3(bays[deepStage - 1].origin.x, 1.65, 5.5), look: new THREE.Vector3(bays[deepStage - 1].origin.x, 2.4, -10) };
+    startWalk();
+  }
   window.__app = { bays, timeline, walker, startFilm, startWalk, camera, ui, hotspots, regs, glideToStage, setFilmTime: (t) => { filmT = t; } };
 
   function loop() {

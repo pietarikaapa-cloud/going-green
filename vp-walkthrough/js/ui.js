@@ -212,7 +212,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
   qSpot.addEventListener('click', () => setQuizMode('spot'));
   function spotPrompt() {
     const k = spot.queue[spot.i];
-    banner.innerHTML = `Spot it ${spot.i + 1}/${spot.queue.length}: find something ${k === 'physical' ? 'real on the stage floor' : k === 'virtual' ? 'that is only on the LED wall' : k === 'ai' ? 'generated with AI' : 'that is stage technology'}<small>Tap a marker. First try scores a point.</small>`;
+    banner.innerHTML = `Spot it ${spot.i + 1}/${spot.queue.length}: find something ${k === 'physical' ? 'real on the stage floor' : k === 'virtual' ? 'that is only on the LED wall' : k === 'ai' ? 'that would be made with AI' : 'that is stage technology'}<small>Tap a marker. First try scores a point.</small>`;
     banner.hidden = false;
     $('quiz-hint').textContent = 'Find the marker that matches the yellow prompt. Wrong guesses tell you what you picked.';
   }

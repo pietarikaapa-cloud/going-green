@@ -120,6 +120,26 @@ export function createHotspots(layer, camera, { onProgress, onAnswer } = {}) {
     });
   }
 
+  // film labels: where two labels overlap, move the lower one's text down (its marker stays on the object)
+  function separateLabels() {
+    const shown = items.filter((it) => !it.el.hidden).map((it) => {
+      const lab = it.el.querySelector('.hs-label');
+      lab.style.transform = '';
+      const r = lab.getBoundingClientRect();
+      return { lab, l: r.left, r: r.right, t: r.top, b: r.bottom, dy: 0 };
+    }).sort((a, b) => a.t - b.t);
+    const placed = [];
+    for (const s of shown) {
+      for (let pass = 0; pass < 4; pass++) {
+        const o = placed.find((p) => s.l < p.r + 6 && s.r > p.l - 6 && s.t + s.dy < p.b + p.dy + 4 && s.b + s.dy > p.t + p.dy - 4);
+        if (!o) break;
+        s.dy = o.b + o.dy + 4 - s.t;
+      }
+      if (s.dy) s.lab.style.transform = `translateY(${s.dy.toFixed(1)}px)`;
+      placed.push(s);
+    }
+  }
+
   const hit = (x, y, rects) => rects.some((r) => x > r.left - 14 && x < r.right + 14 && y > r.top - 14 && y < r.bottom + 14);
 
   return {
@@ -154,6 +174,7 @@ export function createHotspots(layer, camera, { onProgress, onAnswer } = {}) {
           it.el.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)${flip && mode === 'label' ? ' translateX(calc(-100% + 34px))' : ''}`;
         }
       }
+      if (mode === 'label') separateLabels();
       if (open && open.el.hidden) closeCard();
     },
   };

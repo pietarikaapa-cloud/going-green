@@ -47,8 +47,8 @@ export function buildTimeline(metas) {
   keys.push({ t: 3.4, pos: v3([-89.4, 1.8, 9.6]), look: v3([-84.0, 4.3, -4]) });
   keys.push({ t: 6.2, pos: v3([-85.6, 3.4, 13.6]), look: v3([-66, 3.4, 6.5]) });
   keys.push({ t: INTRO, pos: v3([-80.0, 2.9, 13.2]), look: v3([-62, 2.6, 2]) });
-  captions.push({ t: 0.8, d: 4.0, text: 'A virtual production studio: five stages that cut travel, waste and power, and a sixth on what it costs.' });
-  captions.push({ t: 4.9, d: 4.6, text: 'Each stage starts bare. Watch what is real, what is on the LED wall, and what was generated with AI.' });
+  captions.push({ t: 0.8, d: 4.0, text: 'Everything in this film was rendered in a 3D engine; no image or video generator made it.' });
+  captions.push({ t: 4.9, d: 4.6, text: 'The labels show what each part would be on a real virtual-production stage.' });
   titles.push({ t: 0.3, d: 4.4, number: 0, title: 'The Sustainable Set', subtitle: 'A walkthrough of a virtual production studio' });
   t = INTRO;
 

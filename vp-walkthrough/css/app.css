@@ -302,8 +302,8 @@ input[type="range"]:focus-visible::-moz-range-thumb { outline: 2px solid var(--t
 .hs.is-open .hs-dot { background-color: var(--tape); color: var(--tape-ink); text-shadow: none; }
 .hotspots[data-spot] .hs-dot { font-size: 0; }
 .hotspots[data-spot] .hs-dot::before { content: "?"; font: 700 17px var(--cond); }
-.hs-label { display: none; background: rgba(8,9,10,.84); padding: 3px 9px 4px; font: 700 15px/1.15 var(--cond); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: #fff; border-left: 3px solid var(--kc); }
-.hs-label small { display: block; font-size: 11px; letter-spacing: .16em; color: var(--kc); }
+.hs-label { display: none; background: rgba(8,9,10,.84); padding: 4px 11px 5px; font: 700 22px/1.15 var(--cond); letter-spacing: .01em; text-transform: none; white-space: nowrap; color: #fff; border-left: 3px solid var(--kc); }
+.hs-label small { display: block; font-size: 16px; letter-spacing: .01em; color: var(--kc); }
 .hotspots[data-mode="label"] .hs-label { display: block; }
 .hotspots[data-mode="label"] .hs { pointer-events: none; }
 .hotspots[data-mode="label"] .hs-dot { width: 18px; height: 18px; font-size: 0; background-color: transparent; background-size: 6px 2px, 2px 6px, 6px 2px, 2px 6px, 6px 2px, 2px 6px, 6px 2px, 2px 6px; margin: 8px; }
@@ -418,14 +418,14 @@ body.render .titlecard, body.render .titlecard .tc-sticks { animation: none; }
    The rendered film (body.render) keeps the look it was rendered with. */
 .sources { margin: 0; padding-left: 18px; display: grid; gap: 6px; font: 400 13.5px/1.4 var(--serif); color: var(--dim); }
 .sources li { overflow-wrap: anywhere; }
-body:not(.render) .letterbox i span { display: none; }
+.letterbox i span { display: none; } /* no burnt-in slug or timecode in either mode */
 body:not(.render) .letterbox i { height: 4.5vh; background: rgba(0,0,0,.7); }
 body:not(.render) .titlecard .tc-sticks { display: none; }
 body:not(.render) .titlecard .tc-board { background: rgba(10,11,12,.72); }
-body:not(.render) .titlecard .tc-n { border: 0; letter-spacing: .01em; text-transform: none; font-size: clamp(13px, 1.2vw, 16px); }
-body:not(.render) .titlecard .tc-n span { border: 0; padding: 0; }
-body:not(.render) .titlecard .tc-t { text-transform: none; font-weight: 700; }
-body:not(.render) .hs-label { text-transform: none; letter-spacing: .01em; }
+.titlecard .tc-n { border: 0; letter-spacing: .01em; text-transform: none; font-size: clamp(13px, 1.2vw, 16px); }
+.titlecard .tc-n span { border: 0; padding: 0; }
+.titlecard .tc-t { text-transform: none; font-weight: 700; }
+body:not(.render) .hs-label { font-size: 15px; padding: 3px 9px 4px; }
 body:not(.render) .hs-label small { letter-spacing: .01em; font-size: 12px; }
 body:not(.render) .captions p { text-shadow: 0 1px 2px rgba(0,0,0,.9); }
 body:not(.render) .captions p span { background: rgba(5,6,7,.62); }

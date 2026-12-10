@@ -52,7 +52,7 @@ export const meta = {
     { id: 'lightning', label: 'Lightning from the wall', kind: 'tech', pos: [0, 6.4, -9.6],
       text: 'The lightning flashes are played on the LED wall, and its spill brightens the real props at the same moment. No strobe rigs or rain towers.' },
     { id: 'facades', label: 'Shop facade textures', kind: 'ai', pos: [-10.0, 3.2, -4.6],
-      text: 'The shop signs and brick textures were drafted with an AI image model and checked by an art director. Quick to make, but the model used power too.' },
+      text: 'On a real stage, shop signs and brick textures could come from an AI image model, checked by an art director. Quick to make, but the model uses power too.' },
   ],
   film: {
     duration: 32,

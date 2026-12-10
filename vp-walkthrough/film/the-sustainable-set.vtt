@@ -1,0 +1,124 @@
+WEBVTT
+
+00:00.800 --> 00:04.800
+Everything in this film was rendered in a 3D engine; no image or video generator made it.
+
+00:04.900 --> 00:09.500
+The labels show what each part would be on a real virtual-production stage.
+
+00:14.700 --> 00:20.100
+Stage one starts bare: black LED modules, a concrete floor and an empty performance area.
+
+00:20.900 --> 00:26.900
+Now it is northern Lapland in kaamos, the polar night, when the sun stays below the horizon for weeks.
+
+00:27.300 --> 00:33.300
+Nobody flew to the Arctic. On big films, air travel is one of the largest sources of emissions.
+
+00:33.700 --> 00:39.500
+On a real stage the snow and spruces in front would be props; the snowfield behind them, a picture on the wall.
+
+00:39.900 --> 00:45.300
+No generators in the cold, no waiting for light. But the wall and its computers draw power too.
+
+00:51.500 --> 00:56.700
+A snowy residential street at dusk, built on a bare stage: an LED wall and a few metres of real pavement.
+
+00:56.900 --> 01:02.100
+The terrace, parked cars and street lamps are a real-time 3D scene, redrawn for the camera's position.
+
+01:02.300 --> 01:07.500
+Snow falls deep in the virtual street and keeps coming past the lens, so the wall reads as a window.
+
+01:07.700 --> 01:12.900
+On a real stage only the kerb, lamp post, bin and garden wall would be built. No tonnes of paper or foam snow to sweep up.
+
+01:13.100 --> 01:18.300
+No road closure, permits or night-shoot generators, and the same street can be reshot in rain or sunshine.
+
+01:18.500 --> 01:22.900
+The trade-off: drawing this much snow in real time needs powerful GPUs, and they use electricity.
+
+01:28.700 --> 01:34.300
+On a real stage this street need never be built: the backdrop and its crowd would be made with AI tools.
+
+01:34.700 --> 01:40.300
+The monitor stands for the prompt screen. Changing a word and generating again is quicker than rebuilding a set.
+
+01:40.700 --> 01:46.300
+Hundreds of walkers, and no extras to transport, costume and feed for days on set.
+
+01:46.700 --> 01:52.300
+Only the kerb, the rubble, a fire and two stand-ins would be physical. The street carries on behind them.
+
+01:52.700 --> 01:58.900
+AI generation runs on data-centre power, and digital crowds raise job and consent questions for extras.
+
+02:05.700 --> 02:11.300
+A town flooding in a storm. Traditionally this means a water tank or a real street under water.
+
+02:11.700 --> 02:17.100
+Here the high street, the bridge and the storm sky are a real-time scene on the LED wall.
+
+02:17.500 --> 02:23.100
+The water around the bus stop and post box is digital too, matched to the wall. The props stay dry.
+
+02:23.500 --> 02:29.300
+No tank to fill, heat and pump out, no set to dry out, and far less risk for the crew.
+
+02:29.900 --> 02:35.900
+The cost moves elsewhere: realistic water simulation takes many hours of GPU and render-farm time.
+
+02:42.500 --> 02:48.100
+A café window set. Through the glass, a golden-hour seafront appears on the LED wall.
+
+02:48.500 --> 02:54.500
+First, a conventional rig: tungsten fresnels and an HMI, run from a diesel generator. Hot and bright.
+
+02:54.900 --> 03:00.900
+Now soft LED panels. They use much less power for the same scene and add little heat.
+
+03:01.300 --> 03:06.900
+The sunset on the wall lights the set too. In this example, lighting emissions fall by over 90%.
+
+03:07.300 --> 03:13.100
+But the LED wall itself also draws power. Next, you will estimate that footprint.
+
+03:19.500 --> 03:24.700
+Stage six follows the power. Every image on these walls was computed on a machine somewhere.
+
+03:24.900 --> 03:29.900
+On a real stage this desert might come from an AI image model. Follow the electricity it would use.
+
+03:30.500 --> 03:36.100
+Into a data centre. In 2024 data centres used about 415 TWh, roughly 1.5% of the world's electricity (IEA).
+
+03:36.300 --> 03:41.500
+The IEA projects that this will more than double, to about 945 TWh by 2030.
+
+03:41.700 --> 03:47.500
+Per task: a chatbot answer about 0.24–0.3 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.
+
+03:47.700 --> 03:52.900
+Servers turn all of that into heat. Cooling towers often remove it by evaporating fresh water.
+
+03:53.100 --> 03:58.100
+Training GPT-3 is estimated to have evaporated about 700,000 litres on site (Li et al., 2023).
+
+03:58.300 --> 04:03.300
+Same job, different grid: on Poland's coal-heavy power it emits about 20 times more CO₂ than in Norway.
+
+04:03.700 --> 04:09.300
+Where it lands: data centres used 23% of Ireland's metered electricity in 2025, and about a quarter of Virginia's in 2023.
+
+04:09.500 --> 04:14.900
+Electronics need mined cobalt, copper and gallium. In 2022 the world produced 62 million tonnes of e-waste.
+
+04:15.100 --> 04:20.700
+The footprint does not vanish. It is displaced: to grids, water, mines and e-waste sites far from the set.
+
+04:23.900 --> 04:29.900
+No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.
+
+04:30.300 --> 04:36.700
+But the walls, render nodes and AI models have a footprint of their own. Now put numbers on it.
