@@ -126,7 +126,7 @@ const ledFrag = /* glsl */`
     float on;
     vec3 img;
     if (uMode < 0.5) {
-      on = smoothstep(h, h + 0.08, uReveal * 1.08);
+      on = smoothstep(0.0, 1.0, uReveal);           // the whole wall fades up together, as a real wall does
       img = texture2D(tWorld, suv).rgb;
     } else if (uMode < 1.5) {
       // AI-style generation: blocks + noise resolve into the image
