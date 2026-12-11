@@ -44,7 +44,8 @@ Textures (CC0, recompressed JPG):
 HDRI:
 - hdri/empty_warehouse_01_1k.hdr — https://polyhaven.com/a/empty_warehouse_01 — studio reflections / IBL (Poly Haven, CC0)
 People:
-- models/people/people.glb (8 rigged, clothed characters with walk + idle clips, ~8 MB) built by
+- models/people/people.glb (8 rigged, clothed characters with walk + idle clips, ~10.8 MB, 1024 px body and clothing
+  textures) built by
   models/people/_build/build.py from:
   - MakeHuman base mesh, morph targets, skeleton, skins, eyes, brows, lashes, hair and clothes: CC0 1.0
     (Data Collection AB, Joel Palmius, Jonas Hauquier; community packs by Margaret Toigo and others), taken as data
@@ -54,3 +55,7 @@ People:
     (https://github.com/mrdoob/three.js/tree/r160/examples/models/gltf), originally Adobe Mixamo animations;
     Mixamo content is royalty-free for use in projects (not for resale as standalone assets). Retargeted offline
     onto the MakeHuman skeleton; the source .glb files are not shipped.
+  - build.py repairs a corrupt morph-target vertex beside the right eye (it pulled a sliver down the face) by
+    replacing outlier deltas with their neighbours' mean. js/people.js relaxes the retargeted pose at runtime (legs
+    under the hips, arms at the sides, breathing) and gives skin, cloth, hair and eyes physically based materials.
+  - _build/roster-game.json builds the six figures used in the Going Green island game (resources/going-green/people/).

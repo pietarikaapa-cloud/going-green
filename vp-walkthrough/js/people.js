@@ -17,6 +17,81 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 export const PEOPLE_URL = 'assets/models/people/people.glb';
 export const MODELS = ['man_coat', 'woman_coat', 'man_work', 'man_casual', 'woman_casual', 'man_crew', 'woman_crew', 'man_old'];
 
+
+// ------------------------------------------------------------------ natural pose
+// The idle clip was retargeted from a game rig and stands wide-legged with arms held out, which reads as a toy.
+// After the clip is sampled we pull the legs under the hips, drop the arms to the sides with a soft elbow, and add
+// breathing and a slow weight shift. Pure function of t (film-safe). Rotations are applied in the figure's own space.
+const _q = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const _ax = new THREE.Vector3(), _m = new THREE.Matrix4();
+function rotInRoot(root, bone, axis, ang) {
+  if (!bone || !ang) return;
+  root.updateMatrixWorld(true);
+  root.getWorldQuaternion(_qr);
+  bone.parent.getWorldQuaternion(_qp);
+  _ax.copy(axis).applyQuaternion(_qr);                 // root-space axis -> world
+  _q.setFromAxisAngle(_ax, ang);                        // world-space delta
+  const pinv = _qp.clone().invert();
+  bone.quaternion.premultiply(pinv.multiply(_q).multiply(_qp)); // parent^-1 * delta * parent * local
+  bone.updateMatrixWorld(true);
+}
+function inRoot(root, obj, out) {
+  obj.getWorldPosition(out); return root.worldToLocal(out);
+}
+const AX_Z = new THREE.Vector3(0, 0, 1), AX_X = new THREE.Vector3(1, 0, 0), AX_Y = new THREE.Vector3(0, 1, 0);
+export function naturalPose(root, name, clip, t, seed = 0) {
+  const B = (n) => root.getObjectByName(name + '_' + n) || root.getObjectByName((name + '_' + n).replace(/\./g, ''));
+  const idle = clip === 'idle';
+  const ph = seed * 2.399;
+  // legs: rotate each hip so the ankle sits about 11 cm from the midline (idle) and keep the foot flat
+  if (idle) {
+    for (const [side, sg] of [['L', 1], ['R', -1]]) {
+      const hip = B('upperleg01.' + side), ank = B('foot.' + side);
+      if (!hip || !ank) continue;
+      const h = inRoot(root, hip, _v1).clone(), a = inRoot(root, ank, _v2).clone();
+      const cur = Math.atan2(a.x - h.x, h.y - a.y);           // lateral lean of the leg
+      const target = Math.atan2(sg * 0.11 - h.x, h.y - a.y) + sg * 0.015 * Math.sin(t * 0.35 + ph);
+      const d = target - cur;
+      rotInRoot(root, hip, AX_Z, d);
+      rotInRoot(root, ank, AX_Z, -d);
+    }
+  }
+  // arms: lower the upper arm towards the body, soften the elbow
+  for (const [side, sg] of [['L', 1], ['R', -1]]) {
+    const sh = B('upperarm01.' + side), el = B('lowerarm01.' + side), wr = B('wrist.' + side);
+    if (!sh || !el || !wr) continue;
+    const a = inRoot(root, sh, _v1).clone(), w = inRoot(root, wr, _v2).clone();
+    const cur = Math.atan2(w.x - a.x, a.y - w.y);             // abduction of the whole arm
+    const want = sg * (idle ? 0.10 : 0.13);
+    const k = idle ? 1 : 0.7;
+    rotInRoot(root, sh, AX_Z, (want - cur) * k);
+    if (idle) rotInRoot(root, el, AX_X, -0.22 - 0.03 * Math.sin(t * 0.5 + ph));
+  }
+  // breathing, a slow weight shift and a little head movement
+  const sp = B('spine03'), hd = B('head'), pel = B('root');
+  if (sp) rotInRoot(root, sp, AX_X, 0.012 * Math.sin(t * 1.6 + ph));
+  if (hd) { rotInRoot(root, hd, AX_Y, 0.10 * Math.sin(t * 0.23 + ph)); rotInRoot(root, hd, AX_X, 0.03 * Math.sin(t * 0.31 + ph * 2)); }
+  if (idle && pel) rotInRoot(root, pel, AX_Z, 0.012 * Math.sin(t * 0.35 + ph));
+}
+
+// Physically based materials tuned per part: skin gets a soft sheen and a faint oily clearcoat so it no longer
+// reads as painted plastic; cloth gets a fibre sheen; hair a lighter sheen; eyes a wet clearcoat.
+export function lifelike(m) {
+  const P = new THREE.MeshPhysicalMaterial();
+  THREE.MeshStandardMaterial.prototype.copy.call(P, m);
+  P.name = m.name; P.envMapIntensity = 0.35;
+  switch (m.name) {
+    case 'body':
+      P.roughness = 0.52; P.sheen = 0.2; P.sheenRoughness = 0.5; P.sheenColor = new THREE.Color(0.45, 0.24, 0.18);
+      P.clearcoat = 0.06; P.clearcoatRoughness = 0.45; P.envMapIntensity = 0.45; break;
+    case 'outfit': P.roughness = Math.max(0.75, m.roughness); P.sheen = 0.3; P.sheenRoughness = 0.8; P.sheenColor = m.color.clone().multiplyScalar(0.6); break;
+    case 'hair': P.roughness = 0.5; P.sheen = 0.25; P.sheenRoughness = 0.4; P.sheenColor = m.color.clone().multiplyScalar(2.2); break;
+        case 'eyes': P.roughness = 0.2; P.clearcoat = 1; P.clearcoatRoughness = 0.03; break;
+    case 'shoes': P.clearcoat = 0.25; P.clearcoatRoughness = 0.35; break;
+  }
+  return P;
+}
+
 let srcPromise = null;
 function source() {
   if (!srcPromise) {
@@ -27,9 +102,7 @@ function source() {
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.frustumCulled = false; // skinned bounds are bind-pose only
-        const m = o.material;
-        m.envMapIntensity = 0.35;
-        if (m.name === 'body') { m.roughness = 0.6; }
+        o.material = lifelike(o.material);
       });
       return { gltf: g, roots, clips: g.animations };
     });
@@ -64,6 +137,7 @@ export async function person(opts = {}) {
     if (opts.tint && o.material.name === 'outfit') o.material.color.multiply(new THREE.Color(opts.tint));
   });
   const mixer = new THREE.AnimationMixer(inner);
+  const seedOf = (opts.timeOffset ?? 0) * 3.7 + (opts.pos ? opts.pos[0] * 1.3 + opts.pos[2] * 0.7 : 0);
   const actions = {};
   for (const c of S.clips) if (c.name.startsWith(name + '|')) actions[c.name.split('|')[1]] = mixer.clipAction(c);
   let cur = null;
@@ -80,6 +154,7 @@ export async function person(opts = {}) {
       const d = cur.getClip().duration;
       const tt = (t + (opts.timeOffset ?? 0)) * (opts.timeScale ?? 1);
       mixer.setTime(((tt % d) + d) % d);
+      naturalPose(inner, name, api.clip, tt, seedOf);
     },
   };
   api.setClip(opts.clip || 'idle');
@@ -134,6 +209,7 @@ function buildAtlas(renderer) {
         aw.stop(); ai.stop();
         const a = isWalk ? aw : ai; a.play();
         mixer.setTime(isWalk ? (f / WALKF) * walk.duration : ((f - WALKF) / IDLEF) * idle.duration);
+        naturalPose(inner, name, isWalk ? 'walk' : 'idle', isWalk ? (f / WALKF) * walk.duration : ((f - WALKF) / IDLEF) * idle.duration, m);
         for (let v = 0; v < VIEWS; v++) {
           inner.rotation.y = (v / VIEWS) * Math.PI * 2;
           inner.updateMatrixWorld(true);

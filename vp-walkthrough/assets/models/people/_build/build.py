@@ -14,6 +14,7 @@ BASE = mhp.load(f'{A}/base.pack')
 META = BASE[0]['meta']
 P0 = mhp.get(BASE, 'positions').reshape(-1, 3).astype(np.float64)
 NV = P0.shape[0]
+FV4 = mhp.get(BASE, 'faceVerts').reshape(-1, 4).astype(np.int64)
 TG = mhp.load(f'{A}/targets.pack')
 TMETA = TG[0]['meta']['targets']
 T_idx = mhp.get(TG, 'idx')
@@ -155,6 +156,22 @@ def build_character(spec):
         i, d = target(f'macrodetails/universal-{g}-{a}-{mu}-{wt}'); P[i] += d * aw
     for tname, tw in spec.get('targets', {}).items():
         i, d = target(tname); P[i] += d * tw
+
+    # a few target entries carry corrupt deltas (e.g. base vertex 1 near the right eye is thrown
+    # several cm off, making a sliver down the face). Replace outliers with the neighbours' mean delta.
+    D = P - P0
+    good = np.ones(NV)
+    for _ in range(4):
+        Dn = np.zeros_like(D); cnt = np.zeros(NV)
+        for i in range(4):
+            for j in (1, 3):
+                nb = FV4[:, (i + j) % 4]
+                np.add.at(Dn, FV4[:, i], D[nb] * good[nb, None]); np.add.at(cnt, FV4[:, i], good[nb])
+        Dn /= np.maximum(cnt, 1)[:, None]
+        bad = np.linalg.norm(D - Dn, axis=1) > 0.08
+        if not bad.any(): break
+        D = np.where(bad[:, None], Dn, D); good = np.where(bad, 0.0, good)
+    P = P0 + D
 
     joints = {k: P[np.array(v)].mean(0) for k, v in META['joints'].items()}
     head = {b['name']: joints[b['head']] for b in BONES}
@@ -396,7 +413,7 @@ def mesh_prim(G, kind, V, Wt, faces, fuvs, uv, nb, to_m, yoff):
     return {'attributes': attrs, 'indices': ind}, len(ia) // 3
 
 def main():
-    roster = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'roster.json')))
+    roster = json.load(open(sys.argv[4] if len(sys.argv) > 4 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'roster.json')))
     G = GLB()
     stats = []
     for ci, spec in enumerate(roster):
@@ -436,7 +453,7 @@ def main():
         G.j['skins'].append(skin)
         mesh = {'name': cid + '_mesh', 'primitives': []}
         tris = 0
-        texsize = spec.get('texsize', {'body': 512, 'outfit': 512, 'hair': 256, 'eyes': 64, 'eyebrows': 128, 'eyelashes': 128, 'shoes': 256, 'hat': 256})
+        texsize = spec.get('texsize', {'body': 1024, 'outfit': 1024, 'hair': 512, 'eyes': 128, 'eyebrows': 256, 'eyelashes': 256, 'shoes': 512, 'hat': 512})
         for kind, V, Wt, faces, fuvs, uv, m in prims:
             pr, nt = mesh_prim(G, kind, V, Wt, faces, fuvs, uv, len(BONES), to_m, yoff)
             pr['material'] = add_material(G, m, kind, texsize)
