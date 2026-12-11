@@ -9,11 +9,11 @@
    "caucasian": 0.25
   },
   "skin": "middleage_asian_female",
-  "outfit": "female_casualsuit02",
+  "outfit": "toigo_female_double-breasted_suit",
   "outfitTint": [
-   0.95,
-   0.62,
-   0.36
+   1,
+   0.85,
+   0.7
   ],
   "shoes": "shoes04",
   "hair": "rehmanpolanski_hair_bun_brown",
@@ -39,14 +39,15 @@
   "gender": "male",
   "age": 0.45,
   "race": {
-   "caucasian": 1
+   "african": 0.5,
+   "caucasian": 0.5
   },
-  "skin": "middleage_caucasian_male",
-  "outfit": "male_casualsuit03",
+  "skin": "middleage_african_male",
+  "outfit": "toigo_male_double-breasted_suit",
   "outfitTint": [
-   0.45,
-   0.72,
-   0.78
+   0.8,
+   0.92,
+   1
   ],
   "shoes": "shoes04",
   "hair": "short02",
@@ -75,11 +76,11 @@
    "african": 1
   },
   "skin": "young_african_female",
-  "outfit": "female_casualsuit01",
+  "outfit": "toigo_female_double-breasted_suit",
   "outfitTint": [
-   0.55,
    0.85,
-   0.55
+   1,
+   0.85
   ],
   "shoes": "shoes04",
   "hair": "braid01",
@@ -105,14 +106,14 @@
   "gender": "male",
   "age": 0.05,
   "race": {
-   "asian": 1
+   "caucasian": 1
   },
-  "skin": "young_asian_male",
-  "outfit": "male_casualsuit04",
+  "skin": "young_caucasian_male",
+  "outfit": "male_elegantsuit01",
   "outfitTint": [
-   0.78,
-   0.6,
-   0.85
+   0.95,
+   0.88,
+   1
   ],
   "shoes": "shoes04",
   "hair": "short01",
@@ -138,10 +139,10 @@
   "gender": "male",
   "age": 0.4,
   "race": {
-   "african": 1
+   "asian": 1
   },
-  "skin": "middleage_african_male",
-  "outfit": "male_worksuit01",
+  "skin": "middleage_asian_male",
+  "outfit": "male_elegantsuit01",
   "shoes": "shoes04",
   "hair": "short04",
   "hairTint": [
@@ -159,7 +160,8 @@
    "eyebrows": 128,
    "eyelashes": 128,
    "shoes": 256
-  }
+  },
+  "outfitTint": null
  },
  {
   "id": "crew_f",
@@ -169,7 +171,7 @@
    "caucasian": 1
   },
   "skin": "young_caucasian_female",
-  "outfit": "female_sportsuit01",
+  "outfit": "toigo_female_double-breasted_suit",
   "shoes": "shoes04",
   "hair": "long01",
   "hairTint": [
@@ -187,6 +189,11 @@
    "eyebrows": 128,
    "eyelashes": 128,
    "shoes": 256
-  }
+  },
+  "outfitTint": [
+   0.92,
+   0.92,
+   0.92
+  ]
  }
 ]

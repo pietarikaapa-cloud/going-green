@@ -58,4 +58,6 @@ People:
   - build.py repairs a corrupt morph-target vertex beside the right eye (it pulled a sliver down the face) by
     replacing outlier deltas with their neighbours' mean. js/people.js relaxes the retargeted pose at runtime (legs
     under the hips, arms at the sides, breathing) and gives skin, cloth, hair and eyes physically based materials.
+  - Casting: all eight film figures and the six game figures wear comparable business suits; clothing and roles
+    are not tied to ethnicity.
   - _build/roster-game.json builds the six figures used in the Going Green island game (resources/going-green/people/).
