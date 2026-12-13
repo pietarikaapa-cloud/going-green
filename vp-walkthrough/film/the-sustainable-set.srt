@@ -16,7 +16,7 @@ Now it is northern Lapland in kaamos, the polar night, when the sun stays below 
 
 5
 00:00:27,300 --> 00:00:33,300
-Nobody flew to the Arctic. On big films, air travel is one of the largest sources of emissions.
+No unit flew to the Arctic, though a real stage would still send a small team to film or scan it.
 
 6
 00:00:33,700 --> 00:00:39,500
@@ -96,19 +96,19 @@ A café window set. Through the glass, a golden-hour seafront appears on the LED
 
 25
 00:02:48,500 --> 00:02:54,500
-First, a conventional rig: tungsten fresnels and an HMI, run from a diesel generator. Hot and bright.
+For comparison, the same scene shot on location: tungsten fresnels and an HMI, on a diesel generator outside.
 
 26
 00:02:54,900 --> 00:03:00,900
-Now soft LED panels. They use much less power for the same scene and add little heat.
+Swap to LED panels on the same generator and the lighting energy falls by about 85%.
 
 27
 00:03:01,300 --> 00:03:06,900
-The sunset on the wall lights the set too. In this example, lighting emissions fall by over 90%.
+On the stage the wall lights the set, but with its computers and cooling it draws about 47 kW.
 
 28
 00:03:07,300 --> 00:03:13,100
-But the LED wall itself also draws power. Next, you will estimate that footprint.
+On Britain’s grid that day emits less than the diesel location. On a world-average grid, about three times more.
 
 29
 00:03:19,500 --> 00:03:24,700

@@ -11,10 +11,11 @@ const TX = (id, kind, repeat) => loadTexture(`assets/textures/${id}/${id}_${kind
 export const meta = {
   id: 'lapland', number: 1,
   title: 'Northern Lapland',
-  subtitle: 'A polar-night location without the flights',
+  subtitle: 'A polar-night location without flying the unit',
   summary: 'The bare stage becomes Finnish Lapland during kaamos, the polar night: snow-loaded spruces, distant fells and an aurora over a frozen lake. Real snow dressing and trees in front blend into the virtual snowfield on the LED wall.',
   benefits: [
-    'Cast and crew stay near home: no flights to the Arctic. In the Sustainable Production Alliance’s 2021 study, air travel was one of the largest sources of emissions on big films, after fuel.',
+    'Cast and crew stay near home: no flights to the Arctic for the main unit. In the Sustainable Production Alliance’s 2021 study, air travel was one of the largest sources of emissions on big films, after fuel.',
+    'The wall still needs real images of the place. On a real production a small team usually travels to film plates or scan the location, or the images come from a library made the same way, so some travel remains. The saving applies only to the scenes the stage replaces.',
     'No diesel generators running in sub-zero cold to power lights, heaters and base camp on location.',
     'The blue hour lasts all day on the wall, so there is no waiting for weather, daylight or an aurora.',
     'The environment is a reusable digital asset for reshoots, sequels or other productions.',
@@ -51,7 +52,7 @@ export const meta = {
     captions: [
       { t: 1.2, d: 5.4, text: 'Stage one starts bare: black LED modules, a concrete floor and an empty performance area.' },
       { t: 7.4, d: 6.0, text: 'Now it is northern Lapland in kaamos, the polar night, when the sun stays below the horizon for weeks.' },
-      { t: 13.8, d: 6.0, text: 'Nobody flew to the Arctic. On big films, air travel is one of the largest sources of emissions.' },
+      { t: 13.8, d: 6.0, text: 'No unit flew to the Arctic, though a real stage would still send a small team to film or scan it.' },
       { t: 20.2, d: 5.8, text: 'On a real stage the snow and spruces in front would be props; the snowfield behind them, a picture on the wall.' },
       { t: 26.4, d: 5.4, text: 'No generators in the cold, no waiting for light. But the wall and its computers draw power too.' },
     ],

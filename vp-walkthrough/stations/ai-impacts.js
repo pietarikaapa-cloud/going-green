@@ -30,7 +30,9 @@ export const TOOLS = [
   { id: 'txt', label: 'Chatbot questions (scripts, schedules)', unit: 'questions', min: 0, max: 5000, step: 100, def: 1000, where: 'cloud', total: true, kwh: [0.00024, 0.0003, 0.003],
     note: 'From 0.24 Wh, a median Gemini text prompt with data-centre overhead included (Google 2025, a company self-report), through about 0.3 Wh, an estimate for a GPT-4o query (Epoch AI 2025), up to ≈3 Wh, the older estimate quoted by de Vries (2023). No PUE is added.' },
   { id: 'led', label: 'LED volume shoot days (8 h)', unit: 'days', min: 0, max: 20, step: 1, def: 1, where: 'studio', kwh: [136, 272, 544],
-    note: 'Assumption for this exercise, not a measured figure: a large LED wall drawing about 30 kW at full output plus 4 kW for its render computers and processors, so about 270 kWh in an 8-hour day (the same assumption as the power meter). Low and high are half and double. Ask a stage for its metered figure.' },
+    note: 'Assumption for this exercise, not a measured figure: a large LED wall drawing about 30 kW at full output plus 4 kW for its render computers and processors, so about 270 kWh in an 8-hour day (the same assumption as the power meter). Low and high are half and double. Not included: the air-conditioning a closed stage needs to remove the wall\'s heat, which stage five counts at about a third more. Ask a stage for its metered figure, cooling included.' },
+  { id: 'prep', extra: true, label: 'LED stage prep days (pre-light, content build)', unit: 'days', min: 0, max: 60, step: 1, def: 0, where: 'studio', kwh: [105, 210, 420],
+    note: 'Assumption for this exercise, not a measured figure: a day of pre-light, colour calibration and standby with the wall and its computers at about half load (≈136 kWh), four GPU workstations building the virtual scenes (≈22 kWh) and the cooling for both (≈53 kWh). Low and high are half and double. Wall content is built and tested over weeks before the shoot: in the Filmakademie Baden-Württemberg\'s 2022 LED-wall production, pre- and post-production used about two-thirds of the energy and the wall itself about a fifth (checked via search excerpt).' },
   { id: 'rnd', label: 'Cloud render farm', unit: 'GPU node-hours', min: 0, max: 2000, step: 25, def: 200, where: 'cloud', kwh: [0.4, 0.7, 1.5],
     note: 'Assumption for this exercise: a busy GPU render node drawing 0.4 to 1.5 kW. Check the rating of the machines you hire.' },
 ];
@@ -162,8 +164,9 @@ function drawLedger(c, W, H, L, { title = 'Footprint ledger', hl = null } = {}) 
   c.fillStyle = '#f4c430'; c.font = `700 ${34 * s}px ${FONT}`; c.fillText(title, 40 * s, 52 * s);
   c.fillStyle = '#9aa29d'; c.font = `500 ${26 * s}px ${FONT}`;
   c.fillText(`Studio grid: ${L.st.name}, ${L.st.g} g/kWh     Data centre grid: ${L.dc.name}, ${L.dc.g} g/kWh`, 40 * s, 88 * s);
-  const max = Math.max(1, ...L.rows.map((r) => r.co2[1]));
-  L.rows.forEach((r, i) => {
+  const shownRows = L.rows.filter((r) => !(r.t.extra && !r.n)); // extra lines appear only once used
+  const max = Math.max(1, ...shownRows.map((r) => r.co2[1]));
+  shownRows.forEach((r, i) => {
     const y = 128 * s + i * 58 * s;
     c.fillStyle = '#eeece4'; c.font = `600 ${27 * s}px ${FONT}`;
     c.fillText(`${r.t.label}`, 40 * s, y + 24 * s);

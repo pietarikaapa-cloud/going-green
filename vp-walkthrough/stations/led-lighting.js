@@ -11,42 +11,49 @@ const GLL = (id) => loadGLTF(`assets/models/${id}/${id}_1k.gltf`).catch(() => nu
 
 // ---------- the numbers (approximate, shown on the readout) ----------
 const RIGS = {
-  conv: { name: 'Conventional rig', detail: '3 × 2 kW tungsten fresnel + 2.5 kW HMI', kw: 3 * 2.0 + 2.7 },
-  led: { name: 'LED rig', detail: '3 × LED soft panel + light from the LED wall', kw: 3 * 0.45 },
+  conv: { name: 'Tungsten on location', detail: '3 × 2 kW fresnel + 2.5 kW HMI', kw: 3 * 2.0 + 2.7 },
+  led: { name: 'LED on location', detail: '3 × LED soft panel', kw: 3 * 0.45 },
+  // On the stage the wall is part of the lighting: 30 kW wall + 4 kW render computers and processors (the
+  // same assumption as stage six), plus the air-conditioning a closed stage needs to remove that heat.
+  stage: { name: 'LED stage', detail: '3 × LED panel + LED wall, computers, cooling', kw: 3 * 0.45 + 30 + 4, cooled: true },
 };
 const SOURCES = {
-  diesel: { name: 'Diesel generator', f: 0.3 * 2.69 },  // assumed 0.3 L per kWh × 2.69 kg CO2 per litre (US EPA: 10,180 g per US gallon)
-  grid: { name: 'Grid (GB mains)', f: 0.125 },          // NESO: GB grid averaged 125 g CO2/kWh in 2024
+  diesel: { name: 'Diesel generator (location)', f: 0.3 * 2.69 },  // assumed 0.3 L per kWh × 2.69 kg CO2 per litre (US EPA: 10,180 g per US gallon)
+  grid: { name: 'Grid, Great Britain 2024', f: 0.125 },  // NESO: GB grid averaged 125 g CO2/kWh in 2024
+  world: { name: 'Grid, world average 2024', f: 0.473 }, // Ember (2025): world average 473 g CO2/kWh in 2024
   battery: { name: 'Battery, charged from grid', f: 0.125 / 0.9 }, // assumed 90 % round trip
 };
 const COP = 3; // air-conditioning: about 1 kW of electricity removes 3 kW of heat
 
-function calc(kw, f, hours, dieselShare) {
-  const kwh = kw * hours;
-  return { kw, kwh, co2: kwh * f, heat: kw, cool: kw / COP, litres: kwh * 0.3 * dieselShare, hours };
+function calc(kw, f, hours, dieselShare, cooled) {
+  const heat = kw, cool = kw / COP, el = kw + (cooled ? cool : 0); // a closed stage pays for its cooling
+  const kwh = el * hours;
+  return { kw: el, kwh, co2: kwh * f, heat, cool, litres: kwh * 0.3 * dieselShare, hours };
 }
 
 export const meta = {
   id: 'led-lighting', number: 5,
   title: 'LED lighting and cleaner power',
-  subtitle: 'Less power, less heat, no diesel',
-  summary: 'A café window set lit two ways: tungsten fresnels and an HMI on a diesel generator, or LED panels plus the LED wall itself on grid or battery power. The readout shows the power, energy, emissions and heat of each rig for a shoot day.',
+  subtitle: 'Lamps, fuel and the wall',
+  summary: 'A café window scene compared three ways: shot on location with tungsten fresnels and an HMI on a diesel generator, on location with LED panels, or on this LED stage, where the wall lights the set but draws far more power than the lamps. The readout shows the power, energy, emissions and heat of each for a shoot day, and keeps the lamp saving apart from the fuel saving.',
   benefits: [
     'LED panels turn more of their power into light and less into heat than tungsten lamps, so the set needs less power and less air-conditioning.',
     'LEDs dim and change colour at the fixture, so fewer gels, lamp changes and fixtures on the truck.',
-    'On a virtual production stage the LED wall is also a light source: the sunset on the wall lights the set in matching colour.',
-    'Running lights from the grid instead of a diesel generator cuts emissions per kWh: in this model about 0.81 kg CO₂ for diesel against 0.125 kg for the 2024 GB grid.',
+    'On a virtual production stage the LED wall is also a light source: the sunset on the wall lights the set in matching colour. But the wall, its computers and the cooling they need draw far more than the lamps they replace.',
+    'Mains power instead of a diesel generator cuts emissions per kWh: in this model about 0.81 kg CO₂ for diesel against 0.125 kg for the 2024 GB grid and 0.473 kg for the 2024 world average. How clean the stage is depends on its grid.',
   ],
   tools: [
-    'LED volume and the render computers driving it (not included in the readout)',
+    'LED volume and the render computers driving it (30 kW + 4 kW in this model, as in stage six)',
     'Tungsten fresnels (3 × 2 kW) and an HMI (2.5 kW, counted as 2.7 kW with its ballast)',
     'LED soft panels (3, counted as 0.45 kW each)',
-    'Diesel generator or grid power, with or without a battery unit',
+    'Diesel generator (location only; studios run on house power) or grid power, with or without a battery unit',
   ],
   sources: [
     'NESO (2025) Britain\'s Electricity Explained: 2024 Review. GB grid average 125 g CO₂/kWh in 2024. neso.energy',
     'US EPA, Greenhouse gas emissions from a typical passenger vehicle: burning a US gallon of diesel emits 10,180 g CO₂ (≈2.69 kg per litre). epa.gov',
-    'Assumptions of this model, not measured figures: lamp wattages above, a generator burning 0.3 L of diesel per kWh, a battery returning 90% of the energy put in, and air-conditioning moving 3 kW of heat per kW of electricity.',
+    'Ember (2025) Global Electricity Review 2025: world average 473 g CO₂/kWh in 2024. ember-energy.org',
+    'Filmakademie Baden-Württemberg (2022) Green Screens, Green Pixels and Green Shooting: in its LED-wall production the wall used about a fifth of the energy, and pre- and post-production about two-thirds (checked via search excerpt). animationsinstitut.de',
+    'Assumptions of this model, not measured figures: lamp wattages above, an LED wall of 30 kW with 4 kW of computers, a generator burning 0.3 L of diesel per kWh, a battery returning 90% of the energy put in, and air-conditioning moving 3 kW of heat per kW of electricity.',
   ],
   walkLimitZ: -1.5,
   hotspots: [
@@ -60,8 +67,8 @@ export const meta = {
       text: 'Classic film lamps. A tungsten lamp turns most of its power into heat, so it is hot as well as bright.' },
     { id: 'ledpanel', label: 'LED soft panel', kind: 'tech', pos: [3.1, 3.0, 0.9],
       text: 'In this model each panel is counted at 0.45 kW against 2 kW for a tungsten fresnel. Colour and brightness are set at the panel.' },
-    { id: 'generator', label: 'Diesel generator', kind: 'tech', pos: [10.6, 2.0, 3.2],
-      text: 'Every litre of diesel burnt releases about 2.7 kg of CO₂ (US EPA), plus noise and fumes near the set.' },
+    { id: 'generator', label: 'Stage power', kind: 'tech', pos: [10.6, 1.9, 3.2],
+      text: 'A studio runs on house power: no generator is allowed inside a sound stage. A location shoot would park a diesel generator outside, and every litre burnt releases about 2.7 kg of CO₂ (US EPA).' },
     { id: 'battery', label: 'Battery power cart', kind: 'tech', pos: [-9.3, 1.6, 2.3],
       text: 'Stores grid electricity (125 g CO₂ per kWh on average in Great Britain in 2024, NESO) and runs the LED rig silently, with no exhaust.' },
   ],
@@ -77,10 +84,10 @@ export const meta = {
     reveal: [{ t: 0, v: 0 }, { t: 1.5, v: 0 }, { t: 7, v: 1 }],
     captions: [
       { t: 1, d: 5.6, text: 'A café window set. Through the glass, a golden-hour seafront appears on the LED wall.' },
-      { t: 7, d: 6, text: 'First, a conventional rig: tungsten fresnels and an HMI, run from a diesel generator. Hot and bright.' },
-      { t: 13.4, d: 6, text: 'Now soft LED panels. They use much less power for the same scene and add little heat.' },
-      { t: 19.8, d: 5.6, text: 'The sunset on the wall lights the set too. In this example, lighting emissions fall by over 90%.' },
-      { t: 25.8, d: 5.8, text: 'But the LED wall itself also draws power. Next, you will estimate that footprint.' },
+      { t: 7, d: 6, text: 'For comparison, the same scene shot on location: tungsten fresnels and an HMI, on a diesel generator outside.' },
+      { t: 13.4, d: 6, text: 'Swap to LED panels on the same generator and the lighting energy falls by about 85%.' },
+      { t: 19.8, d: 5.6, text: 'On the stage the wall lights the set, but with its computers and cooling it draws about 47 kW.' },
+      { t: 25.8, d: 5.8, text: 'On Britain’s grid that day emits less than the diesel location. On a world-average grid, about three times more.' },
     ],
   },
 };
@@ -277,7 +284,7 @@ function makeReadout(kit) {
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const c = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-  const base = calc(RIGS.conv.kw, SOURCES.diesel.f, 10, 1);
+  const base = calc(RIGS.conv.kw, SOURCES.diesel.f, 10, 1, false);
   const SANS = '"Barlow Condensed", Arial, sans-serif', MONO = SANS;
   let lastKey = '';
   const fmt = (v, d) => (v < 10 ? v.toFixed(d) : Math.round(v).toString());
@@ -291,13 +298,13 @@ function makeReadout(kit) {
     if (sub) { c.fillStyle = '#9aa7ad'; c.font = `400 25px ${MONO}`; c.fillText(sub, x + 34, y + 200); }
   }
   function draw(v) {
-    const key = [v.rigName, v.srcName, v.kw.toFixed(1), fmt(v.kwh, 1), fmt(v.co2, 1), v.heat.toFixed(1), v.hours, v.litres.toFixed(0)].join('|');
+    const key = [v.cooled, v.rigName, v.srcName, v.kw.toFixed(1), fmt(v.kwh, 1), fmt(v.co2, 1), v.heat.toFixed(1), v.hours, v.litres.toFixed(0)].join('|');
     if (key === lastKey) return;
     lastKey = key;
     c.fillStyle = '#0a0d10'; c.fillRect(0, 0, W, H);
     // header
     c.fillStyle = '#f3c63f'; c.fillRect(0, 0, W, 6);
-    c.fillStyle = '#9aa7ad'; c.font = `600 26px ${MONO}`; c.fillText('Lighting power for this set', 40, 52);
+    c.fillStyle = '#9aa7ad'; c.font = `600 26px ${MONO}`; c.fillText('Power for lighting this scene', 40, 52);
     c.fillStyle = '#f4f2ea'; c.font = `800 50px ${SANS}`; c.fillText(v.rigName, 40, 122);
     const rw = c.measureText(v.rigName).width;
     c.fillStyle = '#c8cfcf'; c.font = `400 30px ${SANS}`; c.fillText(v.rigDetail, 60 + rw, 120);
@@ -305,19 +312,19 @@ function makeReadout(kit) {
     c.fillText(`Power: ${v.srcName}  ·  ${v.hours} h shoot day`, 40, 166);
     // tiles
     const hot = v.kw > 4;
-    tile(40, 190, 590, 220, 'Lighting power', v.kw.toFixed(1), 'kW', `${v.rigShort}`, hot ? '#ff8a3d' : '#7fd36a');
+    tile(40, 190, 590, 220, 'Electrical power', v.kw.toFixed(1), 'kW', `${v.rigShort}`, hot ? '#ff8a3d' : '#7fd36a');
     tile(650, 190, 590, 220, `Energy, ${v.hours}-hour day`, fmt(v.kwh, 1), 'kWh', v.diesel ? `≈ ${v.litres.toFixed(0)} litres of diesel` : 'from the grid', hot ? '#ff8a3d' : '#7fd36a');
-    const cfrac = Math.min(1, v.co2 / Math.max(1e-6, base.co2 * v.hours / 10));
+    const ratio = v.co2 / Math.max(1e-6, base.co2 * v.hours / 10), cfrac = Math.min(1, ratio);
     tile(40, 425, 590, 220, 'CO₂ per day', fmt(v.co2, 1), 'kg', null, v.co2 > 20 ? '#ff6a3d' : '#7fd36a');
     // bar vs conventional + diesel
     c.fillStyle = '#263038'; c.fillRect(74, 616, 300, 14);
-    c.fillStyle = v.co2 > 20 ? '#ff7a45' : '#7fd36a'; c.fillRect(74, 616, 300 * cfrac, 14);
-    c.fillStyle = '#9aa7ad'; c.font = `400 22px ${MONO}`; c.fillText(`${Math.round(cfrac * 100)}% of tungsten + diesel`, 74, 608);
-    tile(650, 425, 590, 220, 'Heat into the room', v.heat.toFixed(1), 'kW', `needs about ${v.cool.toFixed(1)} kW of air-conditioning`, hot ? '#ff8a3d' : '#7fd36a');
+    c.fillStyle = ratio > 1 ? '#ff7a45' : '#7fd36a'; c.fillRect(74, 616, 300 * cfrac, 14);
+    c.fillStyle = '#9aa7ad'; c.font = `400 22px ${MONO}`; c.fillText(ratio > 1.05 ? `${ratio.toFixed(1)} × tungsten + diesel on location` : `${Math.round(ratio * 100)}% of tungsten + diesel on location`, 74, 608);
+    tile(650, 425, 590, 220, 'Heat into the room', v.heat.toFixed(1), 'kW', v.cooled ? `${v.cool.toFixed(1)} kW of cooling, counted above` : `would need about ${v.cool.toFixed(1)} kW of cooling indoors`, hot ? '#ff8a3d' : '#7fd36a');
     // assumptions
     c.fillStyle = '#7d898f'; c.font = `400 19px ${MONO}`;
-    c.fillText('Model assumptions: LED panel 0.45 kW, tungsten fresnel 2 kW, HMI 2.7 kW with ballast, generator 0.3 L of diesel per kWh.', 40, 676);
-    c.fillText('Diesel 2.69 kg CO₂ per litre (US EPA). GB grid 125 g CO₂/kWh in 2024 (NESO). The LED wall is not included.', 40, 704);
+    c.fillText('Model: LED panel 0.45 kW, fresnel 2 kW, HMI 2.7 kW, LED wall 30 kW + 4 kW computers, cooling at 1 kW per 3 kW of heat.', 40, 676);
+    c.fillText('Diesel 0.3 L/kWh, 2.69 kg CO₂/L (US EPA). Grid 125 g/kWh GB 2024 (NESO), 473 g/kWh world 2024 (Ember).', 40, 704);
     tex.needsUpdate = true;
   }
   return { tex, draw };
@@ -592,6 +599,15 @@ export async function create(ctx) {
     const drip = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.06, 1.4), new THREE.MeshStandardMaterial({ color: 0x202224, roughness: 0.3, metalness: 0.5 })); drip.position.y = 0.01; gen.add(drip);
     const sgn = kit.label('DIESEL GENERATOR', { size: 0.16 }); sgn.position.set(0, 1.75, 0.6); gen.add(sgn);
   }
+  // No generator inside a sound stage: the stage runs on house power from a wall-mounted cabinet.
+  gen.visible = false;
+  const stageLedMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0x58e070, emissiveIntensity: 2.5 });
+  {
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.9, 1.3), new THREE.MeshStandardMaterial({ color: 0x2f5fa0, roughness: 0.5, metalness: 0.3 }));
+    cab.position.set(GEN[0] + 0.6, 0.95, GEN[2]); cab.castShadow = true; group.add(cab);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.06, 0.3), stageLedMat); led.position.set(GEN[0] + 0.34, 1.6, GEN[2]); group.add(led);
+    const sgn = kit.label('STAGE POWER 400 A', { size: 0.15 }); sgn.position.set(GEN[0] + 0.3, 2.15, GEN[2]); sgn.rotation.y = -Math.PI / 2; group.add(sgn);
+  }
   const exhaust = new THREE.Vector3(-0.9, 2.08, -0.25).applyAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2).add(new THREE.Vector3(...GEN)); // stack top, bay-local
   // exhaust plume (analytic particles)
   const NP = low ? 120 : 260;
@@ -621,7 +637,7 @@ export async function create(ctx) {
         vec3 c = mix(vec3(0.05, 0.048, 0.045), vec3(0.16, 0.15, 0.145), vP);
         gl_FragColor = vec4(c, a); }`,
   });
-  const plume = new THREE.Points(plumeGeo, plumeMat); plume.frustumCulled = false; group.add(plume);
+  const plume = new THREE.Points(plumeGeo, plumeMat); plume.frustumCulled = false; plume.visible = false; group.add(plume);
 
   // battery cart
   const BAT = [-9.3, 0, 2.3];
@@ -713,8 +729,8 @@ export async function create(ctx) {
         });
         wrap.appendChild(btns); host.appendChild(wrap);
       };
-      row('Lighting rig', [['conv', 'Conventional'], ['led', 'LED']], 'rig');
-      row('Power source', [['diesel', 'Diesel generator'], ['grid', 'Grid'], ['battery', 'Battery (grid-charged)']], 'source');
+      row('Lighting', [['conv', 'Tungsten, location'], ['led', 'LED, location'], ['stage', 'LED stage + wall']], 'rig');
+      row('Power source', [['diesel', 'Diesel (location)'], ['grid', 'GB grid'], ['world', 'World grid'], ['battery', 'Battery']], 'source');
       const lab = document.createElement('label');
       const span = document.createElement('span'); span.textContent = `Shoot day: ${ui.hours} h`;
       const sl = document.createElement('input'); sl.type = 'range'; sl.min = '4'; sl.max = '14'; sl.step = '1'; sl.value = String(ui.hours);
@@ -728,7 +744,7 @@ export async function create(ctx) {
   const tmpSize = new THREE.Vector2();
   const tgtVals = (rig, source, hours) => {
     const r = RIGS[rig], s = SOURCES[source];
-    return calc(r.kw, s.f, hours, source === 'diesel' ? 1 : 0);
+    return calc(r.kw, s.f, hours, source === 'diesel' ? 1 : 0, !!r.cooled);
   };
   const lerpVals = (a, b, t) => { const o = {}; for (const k of Object.keys(a)) o[k] = a[k] + (b[k] - a[k]) * t; return o; };
 
@@ -741,15 +757,14 @@ export async function create(ctx) {
       if (mode === 'film') {
         const lt = state.localTime;
         rigMix = kit.smooth(13.6, 15.6, lt);
-        const valMix = kit.ease(kit.clamp01((lt - 14.0) / 4.0));
-        run = 1 - kit.smooth(15.5, 18.5, lt);
-        batOn = kit.smooth(15, 16, lt); gridOn = 0;
-        vals = lerpVals(tgtVals('conv', 'diesel', 10), tgtVals('led', 'battery', 10), valMix);
-        rigKey = rigMix > 0.5 ? 'led' : 'conv'; srcKey = valMix > 0.5 ? 'battery' : 'diesel';
+        const m1 = kit.ease(kit.clamp01((lt - 14.0) / 3.0)), m2 = kit.ease(kit.clamp01((lt - 20.2) / 3.0)), m3 = kit.ease(kit.clamp01((lt - 26.2) / 3.0));
+        run = 0; batOn = 0; gridOn = kit.smooth(20, 21, lt);
+        vals = lerpVals(lerpVals(lerpVals(tgtVals('conv', 'diesel', 10), tgtVals('led', 'diesel', 10), m1), tgtVals('stage', 'grid', 10), m2), tgtVals('stage', 'world', 10), m3);
+        rigKey = m2 > 0.5 ? 'stage' : m1 > 0.5 ? 'led' : 'conv'; srcKey = m3 > 0.5 ? 'world' : m2 > 0.5 ? 'grid' : 'diesel';
         vals.hours = 10;
       } else {
         const k = Math.min(1, (state.dt || 0.016) * 2.2);
-        sm.rig += ((ui.rig === 'led' ? 1 : 0) - sm.rig) * k;
+        sm.rig += ((ui.rig !== 'conv' ? 1 : 0) - sm.rig) * k;
         sm.run += ((ui.source === 'diesel' ? 1 : 0) - sm.run) * k * 0.6;
         sm.bat += ((ui.source === 'battery' ? 1 : 0) - sm.bat) * k;
         sm.grid += ((ui.source !== 'diesel' ? 1 : 0) - sm.grid) * k;
@@ -780,14 +795,14 @@ export async function create(ctx) {
       plumeMat.uniforms.uRun.value = run * (0.45 + 0.55 * conv);
       ctx.renderer.getDrawingBufferSize(tmpSize);
       plumeMat.uniforms.uScale.value = tmpSize.y * 0.9;
-      plume.visible = run > 0.01;
+      plume.visible = false; // the generator would be outside on location
       gen.userData.body.position.y = 0.85 + Math.sin(time * 87.0) * 0.0025 * run;
       batLedMat.emissiveIntensity = 2.2 * batOn * (0.85 + 0.15 * Math.sin(time * 2.0));
       mainsLedMat.emissiveIntensity = 2.5 * gridOn;
       // readout
       const r = RIGS[rigKey], s = SOURCES[srcKey];
       readout.draw({
-        rigName: r.name, rigDetail: r.detail, rigShort: rigKey === 'conv' ? 'tungsten + HMI' : 'LED panels (+ wall light)',
+        rigName: r.name, rigDetail: r.detail, rigShort: rigKey === 'conv' ? 'tungsten + HMI' : rigKey === 'led' ? 'LED panels' : 'panels, wall, computers, cooling', cooled: !!r.cooled,
         srcName: s.name, diesel: srcKey === 'diesel',
         kw: vals.kw, kwh: vals.kwh, co2: vals.co2, heat: vals.heat, cool: vals.cool, litres: vals.litres, hours: Math.round(vals.hours),
       });

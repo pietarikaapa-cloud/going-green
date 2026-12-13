@@ -96,6 +96,7 @@ const FACTORS = { grid: 0.125, battery: 0.139, diesel: 0.81 };
 const WALL_KW = 30;      // assumption for the model: a large LED volume at full output (not a measured figure)
 const RENDER_KW = 4;     // render nodes, media servers, tracking, processors while the wall is live
 const IDLE_KW = 0.8;     // processors and tracking with the wall dark
+const COOL = 1 / 3;      // air-conditioning: about 1 kW of electricity removes 3 kW of heat (as in stations/led-lighting.js)
 const METER_MAX_KG = 400; // full scale of the meter, kg CO2e per 10-hour day
 
 const pad2 = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -262,7 +263,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
   document.querySelectorAll('[data-src]').forEach((b) => b.addEventListener('click', () => {
     source = b.dataset.src;
     document.querySelectorAll('[data-src]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    if (source === 'diesel') toast('<b>Diesel</b>In this model about six times the CO₂ per kWh of the 2024 GB grid, plus fumes and noise on set.', 'no', 4200);
+    if (source === 'diesel') toast('<b>Diesel</b>For comparison only: a sound stage runs on house power, and generators stay outside on location. In this model diesel emits about six times the CO₂ per kWh of the 2024 GB grid.', 'no', 4200);
   }));
 
   // collapse / expand (bottom sheet on phones)
@@ -306,7 +307,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
     fillAll(panel);
     syncEnds();
     const note = regs[b.index].power.note;
-    $('pw-note').textContent = note || 'A rough model, not a measurement: about 30 kW for the LED wall at full output, plus render computers and lights. AI, cloud rendering and making the hardware are extra: stage 6 follows them.';
+    $('pw-note').textContent = note || 'A rough model, not a measurement: about 30 kW for the LED wall at full output, plus render computers, lights and the air-conditioning to remove their heat. Preparation days, AI, cloud rendering and making the hardware are extra: stage 6 follows them.';
   }
 
   function updateScore(b) {
@@ -331,7 +332,7 @@ export function createUI({ camera, walker, hotspots, bays, metas, regs, baseFov 
       const wall = reg.vols.length ? reg.vols.reduce((a, v) => a + v.reveal * (v.material.uniforms.uBright?.value ?? 1), 0) / reg.vols.length : 0;
       const live = reg.on.wall ? wall : 0;
       const lights = reg.on.lights ? Math.max(1.5, 0.45 * (reg.fixtures.length + reg.lights.length)) : 0;
-      kw = WALL_KW * live + (live > 0.02 ? RENDER_KW : IDLE_KW) + lights;
+      kw = (WALL_KW * live + (live > 0.02 ? RENDER_KW : IDLE_KW) + lights) * (1 + COOL); // the stage must remove that heat
     }
     if (Math.abs(kw - lastKw) < 0.05) return;
     lastKw = kw;
