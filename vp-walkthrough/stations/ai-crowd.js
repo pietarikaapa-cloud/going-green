@@ -1,6 +1,6 @@
 // Stage 3: AI backdrops, sets and crowds.
-// A derelict megacity street at a smoggy dusk, "generated" on the LED wall (diffusion reveal),
-// with an instanced crowd of slow walkers animated in a vertex shader.
+// A narrow shopping street at night in light rain, "generated" on the LED wall (diffusion reveal),
+// with an image-based crowd walking the pavements.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadTexture, loadGLTF } from '../js/assets.js';
@@ -24,28 +24,28 @@ const FILM_SEED = 1042;
 export const meta = {
   id: 'ai-crowd', number: 3,
   title: 'AI Crowd Street',
-  subtitle: 'A city street and its crowd, as AI would make them',
-  summary: 'A derelict city street at dusk, with hundreds of slow walkers. On a real stage this backdrop would be made with AI tools from a written prompt and played back on the LED wall; only the kerb, the rubble, a burning drum and two stand-ins in coats would be physical.',
+  subtitle: 'A rainy shopping street at night, made with AI tools',
+  summary: 'A narrow shopping street at night in light rain: wet asphalt, shop signs, a noodle stall and a steady flow of people on the pavements. On a real stage the street and its passers-by would be generated with AI tools from a written prompt and played on the LED wall. The stall, its cook, two actors in coats and the strip of pavement in front would be physical.',
   benefits: [
-    'No large street set to build, transport and dispose of: the backdrop is generated and shown on the LED wall.',
-    'A digital crowd replaces hundreds of extras travelling, costumed and catered for over several shoot days.',
-    'Changing the scene means editing a prompt and generating again, which is quicker than rebuilding a set.',
-    'Not free: generating images and crowds runs on data-centre GPUs that use power, and crowd work raises job and consent questions for background actors.',
+    'The street is generated and played on the LED wall instead of being built, lit and struck as a night exterior.',
+    'A generated crowd can stand in for background extras who would otherwise travel, be costumed and be catered for over several nights.',
+    'The scene can be changed by editing the prompt and generating again: a different season, a busier night, another city.',
+    'Not free: generating images and crowds runs on data-centre GPUs that use power, and digital crowds raise job and consent questions for background actors.',
   ],
   tools: ['LED volume', 'Real-time engine (render nodes)', 'AI image/backdrop generation model', 'AI crowd generation and animation', 'Camera tracking'],
   walkLimitZ: -3,
   hotspots: [
-    { id: 'crowd', label: 'Crowd of walkers', kind: 'ai', pos: [1.2, 1.7, -9.7],
-      text: 'On a real stage this crowd would come from AI crowd tools, animated in real time. No extras to transport, costume or feed, but background actors\' jobs and consent to use their likeness must be handled.' },
-    { id: 'towers', label: 'City backdrop', kind: 'ai', pos: [-5.8, 5.4, -8.2],
-      text: 'On a real stage the towers, street and smog would come from a written prompt instead of being built as a set. Generating them uses GPU time in a data centre.' },
-    { id: 'neon', label: 'Broken neon sign', kind: 'virtual', pos: [-7.6, 3.2, -6.6],
-      text: 'Exists only in the scene on the LED wall. Its green light is matched by a real lamp on the stage so the actors look lit by it.' },
+    { id: 'crowd', label: 'Passers-by', kind: 'ai', pos: [1.2, 1.7, -9.7],
+      text: 'On a real stage these people would come from AI crowd tools, animated in real time. Background actors would not have to travel or be costumed, but their jobs and consent to use their likeness have to be handled.' },
+    { id: 'towers', label: 'Street and shopfronts', kind: 'ai', pos: [-5.8, 5.4, -8.2],
+      text: 'On a real stage the buildings, shop windows and rain would come from a written prompt instead of being built or found on location. Generating them uses GPU time in a data centre.' },
+    { id: 'neon', label: 'Shop signs', kind: 'virtual', pos: [-7.6, 4.2, -6.6],
+      text: 'The signs exist only in the scene on the LED wall. A pink lamp on the stage matches the nearest one, so the actors look lit by it.' },
     { id: 'standins', label: 'Actors in coats', kind: 'physical', pos: [-2.1, 1.95, -5.8],
       text: 'Real people (here, stand-ins) on the stage floor. The wall lights them with the street\'s colours, so little extra lighting is needed.' },
-    { id: 'kerb', label: 'Kerb and rubble', kind: 'physical', pos: [6.5, 0.45, -4.6],
-      text: 'Real floor dressing. The kerb lines up with the virtual kerb on the wall, hiding the seam between the floor and the LED wall.' },
-    { id: 'village', label: 'Video village monitor', kind: 'tech', pos: [-3.5, 1.75, 6.15], filmT: [3.3, 25.2],
+    { id: 'kerb', label: 'Noodle stall and pavement', kind: 'physical', pos: [-7.4, 2.6, -4.6],
+      text: 'A real stall, cook and strip of pavement in front of the wall. The kerb lines up with the virtual kerb, hiding the seam between the floor and the LED wall.' },
+    { id: 'village', label: 'Video village monitor', kind: 'tech', pos: [-3.5, 1.75, 6.15], filmT: [3.3, 12.6],
       text: 'On a real stage this monitor would show the prompt and the generation progress. The crew could change a word and generate again instead of rebuilding a set.' },
     { id: 'wall', label: 'LED volume', kind: 'tech', pos: [3.5, 6.2, -8.6],
       text: 'LED modules show the generated street and cast its light on the set. The wall and its render computers draw power while they run.' },
@@ -56,15 +56,15 @@ export const meta = {
       { t: 0, pos: [0.4, 1.72, 8.6], look: [0, 2.4, -8] },
       { t: 6.5, pos: [-1.75, 1.58, 7.75], look: [-3.9, 1.1, 4.0] },
       { t: 13, pos: [0.2, 1.6, 2.4], look: [-0.6, 1.9, -9] },
-      { t: 19.5, pos: [-4.5, 0.78, -2.1], look: [-6.5, 0.45, -9.8] },
+      { t: 19.5, pos: [-3.4, 1.4, -1.6], look: [-7.6, 1.5, -6.4] },
       { t: 26, pos: [1.2, 1.3, -2.4], look: [-1.0, 1.75, -10] },
     ],
     reveal: [{ t: 0, v: 0 }, { t: 2.2, v: 0 }, { t: 11, v: 1 }],
     captions: [
-      { t: 1.2, d: 5.6, text: 'On a real stage this street need never be built: the backdrop and its crowd would be made with AI tools.' },
-      { t: 7, d: 5.8, text: 'The monitor stands for the prompt screen. Changing a word and generating again is quicker than rebuilding a set.' },
-      { t: 13, d: 5.6, text: 'Hundreds of walkers, and no extras to transport, costume and feed for days on set.' },
-      { t: 18.8, d: 6.2, text: 'AI generation runs on data-centre power, and digital crowds raise job and consent questions for extras.' },
+      { t: 1.2, d: 5.6, text: 'A rainy shopping street at night. On a real stage it could be generated from a written prompt and played on the wall.' },
+      { t: 7, d: 5.8, text: 'The monitor stands in for the prompt screen: change a word, generate again, and the street changes with it.' },
+      { t: 13, d: 5.6, text: 'The passers-by could be generated too, so fewer background extras would travel to set each night.' },
+      { t: 18.8, d: 6.2, text: 'That generation runs on data-centre power, and digital crowds raise questions of work and consent for extras.' },
     ],
   },
 };
@@ -274,54 +274,50 @@ const skyFrag = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 
-const flameVert = `
-  uniform float uScale; varying vec2 vUv;
-  void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); mv.xy += position.xy * uScale; gl_Position = projectionMatrix * mv; }`;
-const flameFrag = `
-  uniform float uTime, uSeed, uAmp; varying vec2 vUv;
-  float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-  float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-    return mix(mix(hh(i),hh(i+vec2(1,0)),f.x), mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x), f.y); }
-  void main(){
-    vec2 p = vUv - vec2(0.5, 0.0);
-    float t = uTime * 2.6 + uSeed;
-    float n = vn(vec2(p.x * 5.0, vUv.y * 4.0 - t * 1.6)) * 0.6 + vn(vec2(p.x * 11.0, vUv.y * 9.0 - t * 2.7)) * 0.4;
-    float w = (0.34 - vUv.y * 0.3) * (0.75 + 0.5 * n);
-    float body = smoothstep(w, w * 0.3, abs(p.x + (n - 0.5) * 0.12 * vUv.y));
-    body *= smoothstep(1.0, 0.25, vUv.y + n * 0.35) * smoothstep(0.0, 0.08, vUv.y);
-    vec3 col = mix(vec3(1.0, 0.25, 0.04), vec3(1.0, 0.75, 0.35), body * body);
-    col = mix(col, vec3(1.0, 0.95, 0.8), pow(body, 5.0));
-    gl_FragColor = vec4(col * body * uAmp * 3.0, body);
+const rainVert = `
+  attribute vec4 aSeed; attribute float aEnd;
+  uniform float uTime, uTop, uNear, uFar; uniform vec2 uWind; varying float vA;
+  void main() {
+    float sp = 7.5 + aSeed.w * 3.0; float f = fract(aSeed.z + uTime * sp / uTop);
+    vec3 p = vec3(aSeed.x + uWind.x * f, uTop - f * uTop, aSeed.y + uWind.y * f);
+    float len = 0.22 + aSeed.w * 0.3;
+    p += normalize(vec3(-uWind.x * 0.08, 1.0, -uWind.y * 0.08)) * len * aEnd;
+    vec4 wp = modelMatrix * vec4(p, 1.0);
+    float dist = length(cameraPosition - wp.xyz);
+    vA = (0.45 + 0.55 * aSeed.w) * smoothstep(uNear * 0.4, uNear, dist) * (1.0 - smoothstep(uFar * 0.5, uFar, dist)) * mix(0.25, 1.0, aEnd);
+    gl_Position = projectionMatrix * viewMatrix * wp;
   }`;
+const rainFrag = `
+  uniform vec3 uColor; uniform float uAlpha; varying float vA;
+  void main() { gl_FragColor = vec4(uColor * vA * uAlpha, 1.0); }`;
 
 // ---------------------------------------------------------------- create
 export async function create(ctx) {
   const { kit, group, quality } = ctx;
   const HIGH = quality !== 'low';
   const R = ctx.rng(7301);
-  const [asD, asN, conN, debD, debN, stoveG, tyreG, bagG, boxG] = await Promise.all([
+  const [asD, asN, conN, bagG, boxG] = await Promise.all([
     TX('asphalt_02', 'diff', [4, 4]), TX('asphalt_02', 'nor_gl', [4, 4]), TX('dirty_concrete', 'nor_gl', [16, 18]),
-    TX('concrete_debris', 'diff', [1, 1]), TX('concrete_debris', 'nor_gl', [1, 1]),
-    GL('barrel_stove'), GL('old_tyre'), GL('trashbag'), GL('cardboard_box_01'),
+    GL('trashbag'), GL('cardboard_box_01'),
   ]);
-  const stove = meshOf(stoveG), tyreM = meshOf(tyreG), bagM = meshOf(bagG), boxM = meshOf(boxG);
+  const bagM = meshOf(bagG), boxM = meshOf(boxG);
 
   const vol = kit.makeLEDVolume({ revealMode: 'diffusion' });
   // the black rubber kick would draw a line through the floor-to-wall blend; our floor dressing replaces it
   vol.group.children.forEach((o) => { if (o.isMesh && o.material === kit.mat.rubber) o.visible = false; });
   const W = vol.world;
 
-  // ---------- palette: smoggy sodium dusk ----------
-  const FOG = new THREE.Color(0x3e3a2b);
+  // ---------- palette: a wet night, sodium and neon under low cloud ----------
+  const FOG = new THREE.Color(0x1b1d26);
   W.background = FOG.clone();
-  W.fog = new THREE.FogExp2(FOG.getHex(), 0.0064);
+  W.fog = new THREE.FogExp2(FOG.getHex(), 0.0105);
 
-  // environment for wet puddles: just the sky, prefiltered once
+  // environment for the wet road: the night sky with the city's glow on the cloud base, prefiltered once
   const skyMat = new THREE.ShaderMaterial({
     vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false,
     uniforms: {
-      uTop: { value: new THREE.Color(0x141216) }, uMid: { value: new THREE.Color(0x3a3329) }, uHor: { value: FOG.clone() },
-      uGlow: { value: new THREE.Color(0x9a5a22) }, uSun: { value: new THREE.Vector3(-0.28, 0.06, -1).normalize() }, uTime: { value: 0 },
+      uTop: { value: new THREE.Color(0x07080c) }, uMid: { value: new THREE.Color(0x1c1a24) }, uHor: { value: new THREE.Color(0x3a2c2e) },
+      uGlow: { value: new THREE.Color(0x4a2a30) }, uSun: { value: new THREE.Vector3(0.1, 0.05, -1).normalize() }, uTime: { value: 0 },
     },
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMat);
@@ -332,32 +328,31 @@ export async function create(ctx) {
     const pm = new THREE.PMREMGenerator(ctx.renderer);
     W.environment = pm.fromScene(envScene, 0, 0.1, 200).texture;
     pm.dispose();
-  } catch (e) { /* no env, puddles stay dull */ }
+  } catch (e) { /* no env, the road stays dull */ }
 
-  W.add(new THREE.HemisphereLight(0x8a7c62, 0x241e18, 0.85));
-  const sun = new THREE.DirectionalLight(0xd98a4a, 0.9); sun.position.set(-60, 30, -200); W.add(sun);
-  const fireL = new THREE.PointLight(0xff8a3a, 30, 16, 2); fireL.position.set(-4.2, 1.4, -19); W.add(fireL);
-  const neonL = new THREE.PointLight(0x7dff6a, 28, 15, 2); neonL.position.set(-10.2, 4.0, -13.5); W.add(neonL);
+  W.add(new THREE.HemisphereLight(0x55607a, 0x141218, 0.7));
+  const moonish = new THREE.DirectionalLight(0x8090b8, 0.35); moonish.position.set(40, 60, -80); W.add(moonish);
+  const stallL = new THREE.PointLight(0xffb070, 26, 14, 2); stallL.position.set(-7.4, 2.6, -18); W.add(stallL);
+  const neonL = new THREE.PointLight(0xff4f9a, 26, 14, 2); neonL.position.set(-8.2, 4.0, -13.5); W.add(neonL);
+  const cyanL = new THREE.PointLight(0x46e0ff, 20, 14, 2); cyanL.position.set(8.2, 4.5, -24); W.add(cyanL);
 
-  // ---------- ground: road + sidewalks ----------
+  // ---------- ground: a narrow road, wet, with pavements ----------
   const asphalt = asphaltTextures(kit, 501);
-  const roadMat = new THREE.MeshStandardMaterial({ map: asD || asphalt.map, normalMap: asN, roughnessMap: asphalt.rough, roughness: 1, metalness: 0, color: asD ? 0x8e887e : 0xb8b0a4, envMapIntensity: 1.2 });
-  const roadGeo = new THREE.PlaneGeometry(24, 420, 1, 1); roadGeo.rotateX(-Math.PI / 2); roadGeo.translate(0, 0, -200);
+  const roadMat = new THREE.MeshStandardMaterial({ map: asD || asphalt.map, normalMap: asN, roughnessMap: asphalt.rough, roughness: 0.42, metalness: 0.1, color: asD ? 0x5e5a56 : 0x7a7470, envMapIntensity: 1.6 });
+  const roadGeo = new THREE.PlaneGeometry(14, 220, 1, 1); roadGeo.rotateX(-Math.PI / 2); roadGeo.translate(0, 0, -100);
   W.add(new THREE.Mesh(uvFromXZ(roadGeo, 12), roadMat));
   const pave = pavingTexture(kit, 77);
-  const paveMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.92, roughnessMap: kit.noiseTexture(256, 5), color: 0xc8beb0, envMapIntensity: 0.6 });
+  const paveMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.5, roughnessMap: kit.noiseTexture(256, 5), color: 0x8a8478, envMapIntensity: 1.2 });
   const conN2 = conN && conN.clone(); if (conN2) { conN2.repeat.set(2, 2); conN2.needsUpdate = true; paveMat.normalMap = conN2; }
+  const FRONT = 9.6; // shop fronts: pavements run from the kerb at 6 m to here
   const swGeos = [];
-  for (const s of [-1, 1]) {
-    const g = new THREE.BoxGeometry(6.2, 0.12, 420); g.translate(s * 9.1, 0.06, -200); swGeos.push(uvFromXZ(g, 6));
-  }
-  // cross street at z -96..-108: no sidewalk there
+  for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(FRONT - 6 + 0.4, 0.12, 220); g.translate(s * (6 + (FRONT - 6 + 0.4) / 2), 0.06, -100); swGeos.push(uvFromXZ(g, 6)); }
   W.add(new THREE.Mesh(mergeGeometries(swGeos), paveMat));
 
-  // ---------- buildings: one merged geometry ----------
+  // ---------- buildings: one merged geometry, five to nine floors, closed off by a block at the far end ----------
   const fac = facadeTextures(kit, 9090);
-  const bMat = new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 1.1, vertexColors: true, roughness: 0.93, metalness: 0, envMapIntensity: 0.25, normalMap: conN });
-  bMat.normalScale.set(1.6, 1.6); // weathered, stained concrete relief from the scan
+  const bMat = new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 1.0, vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.5, normalMap: conN });
+  bMat.normalScale.set(1.2, 1.2);
   const bGeos = [], pGeos = [], fGeos = [];
   const roofUV = [2 / 1024, 1 - 3 / 1024];
   function box(cx, cy, cz, w, h, d, uOff, tint, plain = false, far = cz < -150) {
@@ -369,69 +364,99 @@ export async function create(ctx) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       if (plain || Math.abs(n.getY(i)) > 0.5) { uv[i * 2] = roofUV[0]; uv[i * 2 + 1] = roofUV[1] - 0.002 * (i % 3); }
       else { uv[i * 2] = (Math.abs(n.getX(i)) > 0.5 ? z : x) / FAC_U + uOff; uv[i * 2 + 1] = y / FAC_V; }
-      const soot = 0.62 + 0.38 * Math.min(1, y / 26);
+      const soot = plain ? 1 : 0.6 + 0.4 * Math.min(1, y / 20);
       col[i * 3] = tint.r * soot; col[i * 3 + 1] = tint.g * soot; col[i * 3 + 2] = tint.b * soot;
     }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     (plain ? pGeos : far ? fGeos : bGeos).push(g);
   }
-  const tintOf = () => { const v = 0.72 + R() * 0.35; return new THREE.Color(v * (0.98 + R() * 0.06), v * (0.96 + R() * 0.05), v * (0.9 + R() * 0.06)); };
+  const tintOf = () => { const v = 0.62 + R() * 0.3; return new THREE.Color(v * (0.96 + R() * 0.06), v * (0.96 + R() * 0.05), v * (0.98 + R() * 0.06)); };
   const fl = (n) => Math.round(n / 3.4) * 3.4; // heights in whole floors
-  const facades = [];
+  const units = []; // ground-floor shop units: { s, z0, z1, kind }
+  const END = -138;  // the street ends at a cross block
   for (const s of [-1, 1]) {
-    let z = -5;
-    while (z > -330) {
-      if (z < -94 && z > -110) { z = -110; continue; } // cross street
-      const d = 10 + R() * 20, front = 12.2 + (R() < 0.25 ? R() * 2.5 : 0);
-      const wdt = 16 + R() * 16;
-      const tall = R() < 0.22;
-      const h = fl(tall ? 70 + R() * 80 : 17 + R() * 40);
+    let z = -4;
+    while (z > END) {
+      const d = Math.min(8 + R() * 14, z - END);
+      const h = fl(17 + R() * 14 + (R() < 0.2 ? 10 : 0));
+      const wdt = 14 + R() * 10;
       const tint = tintOf(), uo = Math.floor(R() * 16) / 16;
-      const cx = s * (front + wdt / 2), cz = z - d / 2;
-      box(cx, h / 2, cz, wdt, h, d, uo, tint);
-      facades.push({ s, z0: z, z1: z - d, front, h });
-      // brutalist setback tower on top
-      if (h > 30 && R() < 0.6) { const h2 = fl(10 + R() * 30), w2 = wdt * (0.5 + R() * 0.3), d2 = d * (0.55 + R() * 0.3); box(cx + s * (wdt - w2) * 0.3, h + h2 / 2, cz, w2, h2, d2, uo + 0.25, tint); }
-      // horizontal concrete balcony bands on the street face
-      if (R() < 0.55) {
-        const every = R() < 0.5 ? 1 : 2;
-        for (let y = 3.4 * 2; y < h - 2; y += 3.4 * every) box(s * (front - 0.35), y - 0.5, cz, 0.7, 0.22, d - 0.4, 0, tint, true);
-      } else if (R() < 0.6) { // vertical fins
-        for (let k = 0.75; k < d; k += 3) box(s * (front - 0.3), h / 2, z - k, 0.6, h, 0.3, 0, tint, true);
-      }
-      // rooftop clutter: water tanks / plant rooms
-      if (R() < 0.5) box(cx + (R() - 0.5) * wdt * 0.5, h + 1.4, cz + (R() - 0.5) * d * 0.5, 3 + R() * 3, 2.8, 3 + R() * 3, 0, tint, true);
-      z -= d + (R() < 0.3 ? 2.5 + R() * 4 : 0.0);
+      const cz = z - d / 2;
+      box(s * (FRONT + wdt / 2), h / 2, cz, wdt, h, d, uo, tint);
+      if (R() < 0.6) { const every = R() < 0.5 ? 1 : 2; for (let y = 3.4 * 2; y < h - 2; y += 3.4 * every) box(s * (FRONT - 0.3), y - 0.5, cz, 0.6, 0.18, d - 0.4, 0, tint.clone().multiplyScalar(0.8), true); }
+      if (R() < 0.6) box(s * (FRONT + wdt * (0.2 + R() * 0.5)), h + 1.2, cz + (R() - 0.5) * d * 0.4, 2 + R() * 2, 2.4, 2 + R() * 2, 0, tint, true); // plant rooms
+      // shop units along the ground floor
+      let u = z - 0.3;
+      while (u > z - d + 1.5) { const uw = Math.min(4.5 + R() * 3, u - (z - d + 0.3)); units.push({ s, z0: u, z1: u - uw, kind: Math.floor(R() * 5) }); u -= uw + 0.3; }
+      z -= d;
     }
   }
-  // block closing the far end of the cross street + distant megastructures as silhouettes in the haze
-  for (let i = 0; i < 26; i++) {
-    const x = (R() - 0.5) * 380, z = -190 - R() * 170;
-    if (Math.abs(x) < 16 && z > -420) continue;
-    const h = fl(60 + R() * 200), w = 25 + R() * 45;
-    box(x, h / 2, z, w, h, 25 + R() * 40, R(), tintOf());
+  // the block that closes the street, and a few taller buildings beyond in the haze
+  box(0, 15.3, END - 9, 60, 30.6, 18, 0.4, tintOf());
+  units.push({ s: 0, z0: -6, z1: 6, kind: 1 });
+  for (let i = 0; i < 9; i++) { const x = (R() - 0.5) * 160, zz = END - 40 - R() * 90; const h = fl(40 + R() * 60); box(x, h / 2, zz, 20 + R() * 20, h, 20 + R() * 20, R(), tintOf(), false, true); }
+  // awnings over about half the shops
+  const awnCols = [0x6a1e24, 0x1d3f4a, 0x2a2a30, 0x5a4220, 0x1f2a4a];
+  for (const un of units) if (un.s && R() < 0.5) {
+    const zc = (un.z0 + un.z1) / 2, w = un.z0 - un.z1 - 0.2;
+    box(un.s * (FRONT - 0.7), 3.25, zc, 1.4, 0.1, w, 0, new THREE.Color(awnCols[Math.floor(R() * awnCols.length)]), true);
   }
-  box(-6, 105, -300, 40, 210, 40, 0.3, tintOf()); // the hulking tower that ends the street's perspective
-  box(-6, 222, -300, 5, 24, 5, 0, tintOf(), true);
-  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) box(s * (34 + k * 22), fl(30 + R() * 30) / 2, -102 - R() * 2, 20, fl(30 + R() * 30), 14, R(), tintOf());
   W.add(new THREE.Mesh(mergeGeometries(bGeos), bMat));
-  W.add(new THREE.Mesh(mergeGeometries(fGeos), new THREE.MeshStandardMaterial({ map: fac.map, vertexColors: true, roughness: 0.95, envMapIntensity: 0.25 })));
-  W.add(new THREE.Mesh(mergeGeometries(pGeos), new THREE.MeshStandardMaterial({ color: 0x6e6a62, vertexColors: true, roughness: 0.95, roughnessMap: kit.noiseTexture(128, 17), envMapIntensity: 0.25 })));
+  W.add(new THREE.Mesh(mergeGeometries(fGeos), new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 0.6, vertexColors: true, roughness: 0.95, envMapIntensity: 0.25 })));
+  W.add(new THREE.Mesh(mergeGeometries(pGeos), new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, roughnessMap: kit.noiseTexture(128, 17), envMapIntensity: 0.4 })));
 
-  // ---------- street furniture: lamp posts, cars, rubble, drums, cables ----------
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0x2b2926, roughness: 0.6, metalness: 0.7, envMapIntensity: 0.5 });
+  // shop windows: lit interiors of five kinds (noodle bar, convenience store, shutter down, bar, pharmacy)
+  const shopTex = kit.canvasTexture(1280, 256, (c) => {
+    const r = kit.rng(31);
+    const kinds = [
+      ['#2a170c', '#ffb46a', '#e88a40'], ['#18202a', '#e8f4ff', '#b8d8ee'], null, ['#1a0c18', '#ff6ab0', '#8a3070'], ['#0c1e18', '#c8ffe8', '#7ad8b0'],
+    ];
+    kinds.forEach((k, i) => {
+      const x0 = i * 256;
+      if (!k) { // roller shutter, down
+        c.fillStyle = '#3a3a3c'; c.fillRect(x0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 6) { c.fillStyle = `rgba(0,0,0,${0.25 + r() * 0.15})`; c.fillRect(x0, y, 256, 2); }
+        c.fillStyle = 'rgba(0,0,0,0.5)'; c.fillRect(x0, 0, 4, 256); c.fillRect(x0 + 252, 0, 4, 256);
+        return;
+      }
+      const g = c.createLinearGradient(0, 30, 0, 256); g.addColorStop(0, k[1]); g.addColorStop(1, k[0]);
+      c.fillStyle = g; c.fillRect(x0, 0, 256, 256);
+      for (let s = 0; s < 4; s++) { c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x0 + 18, 80 + s * 40, 220, 5); for (let j = 0; j < 14; j++) { c.fillStyle = `rgba(${40 + r() * 80},${30 + r() * 60},${30 + r() * 60},0.55)`; c.fillRect(x0 + 20 + j * 15, 60 + s * 40, 10, 18); } }
+      if (i === 0 || i === 3) for (let j = 0; j < 3; j++) { c.fillStyle = 'rgba(10,6,6,0.75)'; c.beginPath(); c.ellipse(x0 + 60 + j * 70, 210, 22, 46, 0, 0, Math.PI * 2); c.fill(); c.fillRect(x0 + 52 + j * 70, 150, 16, 30); }
+      c.fillStyle = k[2]; c.fillRect(x0, 0, 256, 30); c.fillStyle = 'rgba(0,0,0,0.55)'; for (let j = 0; j < 6; j++) c.fillRect(x0 + 20 + j * 38, 10, 24, 10);
+      c.fillStyle = '#121214'; c.fillRect(x0, 30, 256, 6); c.fillRect(x0, 0, 8, 256); c.fillRect(x0 + 248, 0, 8, 256); c.fillRect(x0 + 124, 36, 8, 220);
+      c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(x0 + 10, 40, 100, 210);
+    });
+  });
+  const shopPos = [], shopUV = [], shopIdx = [];
+  for (const un of units) {
+    const u0 = un.kind / 5 + 0.002, u1 = (un.kind + 1) / 5 - 0.002;
+    let a, b;
+    if (un.s) { const x = un.s * (FRONT - 0.02); a = [x, 0.12, un.z0 - 0.15]; b = [x, 0.12, un.z1 + 0.15]; if (un.s < 0) [a, b] = [b, a]; }
+    else { a = [un.z1, 0.1, END - 0.02]; b = [un.z0, 0.1, END - 0.02]; }
+    const n = shopPos.length / 3, H = 3.0;
+    shopPos.push(...a, ...b, b[0], b[1] + H, b[2], a[0], a[1] + H, a[2]);
+    shopUV.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    shopIdx.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  }
+  const shopG = new THREE.BufferGeometry();
+  shopG.setAttribute('position', new THREE.Float32BufferAttribute(shopPos, 3)); shopG.setAttribute('uv', new THREE.Float32BufferAttribute(shopUV, 2)); shopG.setIndex(shopIdx);
+  { const sm = new THREE.MeshBasicMaterial({ map: shopTex, side: THREE.DoubleSide }); sm.color.setScalar(0.72); W.add(new THREE.Mesh(shopG, sm)); }
+
+  // ---------- street furniture: lamp posts, parked cars, bins, steam, overhead wires ----------
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x2b2c30, roughness: 0.5, metalness: 0.7, envMapIntensity: 0.6 });
   const poleGeos = [], lampPos = [], glowCol = [];
-  for (const s of [-1, 1]) for (let z = -16 - (s > 0 ? 12 : 0); z > -260; z -= 26) {
-    const lean = (R() - 0.5) * 0.1;
-    const p = new THREE.CylinderGeometry(0.07, 0.11, 8, 6); p.rotateZ(lean); p.translate(s * 6.6, 4, z); poleGeos.push(strip(p));
-    const arm = new THREE.BoxGeometry(1.8, 0.1, 0.12); arm.translate(s * 5.8, 7.9, z); poleGeos.push(strip(arm));
-    const head = new THREE.BoxGeometry(0.7, 0.18, 0.32); head.translate(s * 5.0, 7.82, z); poleGeos.push(strip(head));
-    if (R() < 0.45) { lampPos.push(s * 5.0, 7.66, z); glowCol.push(1, 0.55, 0.2); }
+  const refl = []; // [x, z, width, length, alongX, r, g, b, strength]: streaks of light on the wet ground
+  for (const s of [-1, 1]) for (let z = -16 - (s > 0 ? 11 : 0); z > END + 4; z -= 22) {
+    const p = new THREE.CylinderGeometry(0.06, 0.09, 7, 6); p.translate(s * 6.3, 3.5, z); poleGeos.push(strip(p));
+    const arm = new THREE.BoxGeometry(1.4, 0.08, 0.1); arm.translate(s * 5.65, 6.9, z); poleGeos.push(strip(arm));
+    const head = new THREE.BoxGeometry(0.6, 0.12, 0.26); head.translate(s * 5.0, 6.84, z); poleGeos.push(strip(head));
+    lampPos.push(s * 5.0, 6.7, z); glowCol.push(0.95, 0.72, 0.45);
+    refl.push([s * 4.4, z + 2.4, 0.9, 5.5, false, 0.95, 0.7, 0.45, 0.5]);
   }
   W.add(new THREE.Mesh(mergeGeometries(poleGeos), metalMat));
 
-  // glows: sodium lamps, lit windows' haze, fires, ember-lit smoke
   const glowTex = softDot(kit);
   function glowPoints(pos, col, size, opacity) {
     const g = new THREE.BufferGeometry();
@@ -441,226 +466,228 @@ export async function create(ctx) {
     const pts = new THREE.Points(g, m); pts.frustumCulled = false; return pts;
   }
 
-  // burnt-out cars (instanced, one merged body)
+  // parked cars along both kerbs (instanced, one merged body)
   const carParts = [];
-  { const b = new THREE.BoxGeometry(1.8, 0.62, 4.3); b.translate(0, 0.52, 0); carParts.push(setColor(strip(b), new THREE.Color(0x3a2a20)));
-    const c = new THREE.BoxGeometry(1.6, 0.55, 2.2); const p = c.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.86); p.setZ(i, p.getZ(i) * 0.7); }
-    c.translate(0, 1.1, -0.2); carParts.push(setColor(strip(c), new THREE.Color(0x1d1714)));
-    for (const [x, z] of [[-0.86, 1.35], [0.86, 1.35], [-0.86, -1.35], [0.86, -1.35]]) { const w = new THREE.CylinderGeometry(0.3, 0.3, 0.2, 10); w.rotateZ(Math.PI / 2); w.translate(x, 0.24, z); carParts.push(setColor(strip(w), new THREE.Color(0x121110))); }
+  { const b = new THREE.BoxGeometry(1.78, 0.6, 4.4); b.translate(0, 0.56, 0); carParts.push(setColor(strip(b), new THREE.Color(1, 1, 1)));
+    const c = new THREE.BoxGeometry(1.6, 0.52, 2.3); const p = c.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.88); p.setZ(i, p.getZ(i) * 0.72); }
+    c.translate(0, 1.12, -0.15); carParts.push(setColor(strip(c), new THREE.Color(0.12, 0.13, 0.15)));
+    for (const [x, z] of [[-0.86, 1.4], [0.86, 1.4], [-0.86, -1.4], [0.86, -1.4]]) { const w = new THREE.CylinderGeometry(0.32, 0.32, 0.22, 12); w.rotateZ(Math.PI / 2); w.translate(x, 0.32, z); carParts.push(setColor(strip(w), new THREE.Color(0.06, 0.06, 0.06))); }
   }
-  const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.45, map: kit.noiseTexture(256, 41, { contrast: 1.6 }), envMapIntensity: 0.6 });
-  const carSpots = [[-3.6, -24, 0.4], [4.2, -31, 2.9], [-2.4, -47, -0.25], [3.5, -63, 0.15], [-4.0, -82, 1.8], [2.8, -126, -0.3], [-3.2, -150, 0.2], [4.0, -178, 3.0]];
+  const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6, envMapIntensity: 1.2 });
+  const carSpots = [[-4.9, -21, 0], [4.9, -27, Math.PI], [-4.9, -38, 0], [4.9, -46, Math.PI], [4.9, -52, Math.PI], [-4.9, -63, 0], [4.9, -78, Math.PI], [-4.9, -92, 0], [4.9, -104, Math.PI], [-4.9, -118, 0]];
+  const carCols = [0x101114, 0xb8bcc2, 0x23314a, 0x5a1418, 0x2c2e30, 0xd8d8d4];
   const cars = new THREE.InstancedMesh(mergeGeometries(carParts), carMat, carSpots.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
   carSpots.forEach(([x, z, a], i) => {
-    E.set(0, a, (R() - 0.5) * 0.08); Q.setFromEuler(E);
-    M.compose(V.set(x, -0.05, z), Q, S.set(1, 1, 1)); cars.setMatrixAt(i, M);
-    const v = 0.5 + R() * 0.6; cars.setColorAt(i, new THREE.Color(v, v * (0.8 + R() * 0.2), v * 0.75));
+    E.set(0, a, 0); Q.setFromEuler(E);
+    M.compose(V.set(x, 0, z), Q, S.set(1, 1, 1)); cars.setMatrixAt(i, M);
+    cars.setColorAt(i, new THREE.Color(carCols[i % carCols.length]));
+    if (a === 0) { lampPos.push(x - 0.6, 0.85, z + 2.2, x + 0.6, 0.85, z + 2.2); glowCol.push(0.5, 0.04, 0.03, 0.5, 0.04, 0.03); } // tail lights facing the camera
   });
   W.add(cars);
 
-  // rubble (virtual): heaps along the kerbs, at building bases and right behind the wall base
-  const rubbleMat = debD ? new THREE.MeshStandardMaterial({ color: 0xb0a89c, roughness: 0.95, map: debD, normalMap: debN, envMapIntensity: 0.3 })
-    : new THREE.MeshStandardMaterial({ color: 0x8a8378, roughness: 0.95, map: kit.mat.concrete.map, bumpMap: kit.noiseTexture(128, 3), bumpScale: 2, envMapIntensity: 0.3 });
-  const rockG = rockGeometry(kit.rng(4), 1);
-  const nR = HIGH ? 520 : 260;
-  const rubble = new THREE.InstancedMesh(rockG, rubbleMat, nR);
-  for (let i = 0; i < nR; i++) {
-    let x, z, sc;
-    const k = R();
-    if (k < 0.18) { const a = (R() - 0.5) * 2.4; x = Math.sin(a) * (11.3 + R() * 1.5); z = 1 - Math.cos(a) * (11.3 + R() * 1.5); sc = 0.06 + R() * 0.2; } // just behind the wall seam
-    else if (k < 0.6) { const s = R() < 0.5 ? -1 : 1; x = s * (5.3 + R() * 1.3 + (R() < 0.3 ? 4 : 0)); z = -11 - Math.pow(R(), 1.4) * 170; sc = 0.08 + Math.pow(R(), 2) * 0.55; }
-    else if (k < 0.85) { const s = R() < 0.5 ? -1 : 1; x = s * (10.5 + R() * 1.6); z = -11 - R() * 200; sc = 0.15 + Math.pow(R(), 2) * 1.1; }
-    else { x = (R() - 0.5) * 11; z = -12 - R() * 140; sc = 0.05 + R() * 0.14; }
-    E.set(R() * 6, R() * 6, R() * 6); Q.setFromEuler(E);
-    M.compose(V.set(x, sc * 0.2 + (Math.abs(x) > 6 ? 0.12 : 0), z), Q, S.set(sc * (0.8 + R() * 0.6), sc, sc * (0.8 + R() * 0.6)));
-    rubble.setMatrixAt(i, M);
-    const v = 0.6 + R() * 0.5; rubble.setColorAt(i, new THREE.Color(v, v * 0.97, v * 0.92));
-  }
-  W.add(rubble);
-
-  // oil-drum fires
-  const drumMat = new THREE.MeshStandardMaterial({ color: 0x4a2c1c, roughness: 0.7, metalness: 0.6, map: kit.noiseTexture(128, 88, { contrast: 1.8 }) });
-  const fireSpots = [[-4.2, -19], [8.0, -33], [-8.4, -51], [2.2, -71], [-1.5, -118]];
-  const drumG = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 14, 1, true);
-  drumG.translate(0, 0.44, 0);
-  const drums = stove ? new THREE.InstancedMesh(stove.geometry, stove.material, fireSpots.length) : new THREE.InstancedMesh(drumG, drumMat, fireSpots.length);
-  const flames = [];
-  const flameGeo = new THREE.PlaneGeometry(1, 1.6); flameGeo.translate(0, 0.8, 0);
-  fireSpots.forEach(([x, z], i) => {
-    const y0 = Math.abs(x) > 6 ? 0.12 : 0;
-    M.compose(V.set(x, y0, z), Q.identity(), S.set(1, 1, 1)); drums.setMatrixAt(i, M);
-    const fm = new THREE.ShaderMaterial({ vertexShader: flameVert, fragmentShader: flameFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      uniforms: { uTime: { value: 0 }, uSeed: { value: i * 7.3 }, uAmp: { value: 1 }, uScale: { value: 0.75 } } });
-    const f = new THREE.Mesh(flameGeo, fm); f.position.set(x, y0 + 0.82, z); f.frustumCulled = false; W.add(f); flames.push(f);
-  });
-  W.add(drums);
-
-  // dumped rubbish: bin bags, soggy boxes and tyres along the kerbs (instanced scans)
-  const junk = [[bagM, 34, 0.9, 1.25], [boxM, 18, 0.8, 1.3], [tyreM, 10, 1.0, 1.0]];
-  junk.forEach(([jm, n, s0, s1], ji) => {
+  // bins and boxes at the kerbs (instanced scans)
+  const junk = [[bagM, 16, 0.85, 1.15], [boxM, 8, 0.8, 1.2]];
+  junk.forEach(([jm, n, s0, s1]) => {
     if (!jm) return;
     const im = new THREE.InstancedMesh(jm.geometry, jm.material, n);
     for (let i = 0; i < n; i++) {
       const sd = R() < 0.5 ? -1 : 1;
-      const x = sd * (5.6 + R() * (ji === 2 ? 0.6 : 1.6)), z = -12 - Math.pow(R(), 1.3) * 110;
+      const x = sd * (FRONT - 0.5 - R() * 0.4), z = -14 - R() * 110;
       const sc = s0 + R() * (s1 - s0);
-      if (ji === 2) E.set(Math.PI / 2 + (R() - 0.5) * 0.3, R() * 6, 0); else E.set((R() - 0.5) * 0.3, R() * 6, (R() - 0.5) * 0.3);
-      Q.setFromEuler(E);
-      M.compose(V.set(x, (Math.abs(x) > 6 ? 0.12 : 0) + (ji === 2 ? 0.08 : ji === 1 ? 0.15 * sc : 0), z), Q, S.set(sc, sc, sc)); im.setMatrixAt(i, M);
+      E.set((R() - 0.5) * 0.2, R() * 6, (R() - 0.5) * 0.2); Q.setFromEuler(E);
+      M.compose(V.set(x, 0.12, z), Q, S.set(sc, sc, sc)); im.setMatrixAt(i, M);
     }
     W.add(im);
   });
 
-  // steam from street grates and a broken main, wind-blown paper litter (analytic in time)
-  const steam = makePuffs([new THREE.Vector3(1.6, 0, -24), new THREE.Vector3(-6.6, 0.12, -41), new THREE.Vector3(4.2, 0, -57), new THREE.Vector3(-2.0, 0, -86)],
-    { per: 7, period: 6.5, rise: 0.75, drift: [0.35, 0.05], grow: 3.2, size: 1.3, color: 0x9a8f7c, opacity: 0.32 });
+  // steam from kitchen vents and a street-food stall, and paper blown along the gutter (analytic in time)
+  const steam = makePuffs([new THREE.Vector3(-7.4, 1.1, -18), new THREE.Vector3(8.6, 0.2, -31), new THREE.Vector3(-8.8, 0.2, -47), new THREE.Vector3(2.0, 0, -58), new THREE.Vector3(8.4, 0.2, -74)],
+    { per: 7, period: 6.5, rise: 0.8, drift: [0.25, 0.05], grow: 3.0, size: 1.2, color: 0x8c8a94, opacity: 0.26 });
   W.add(steam.points);
-  const litter = makeLitter({ count: HIGH ? 90 : 45, box: [-10, 0, -48, 10, 3, -11.8], wind: [1.5, -0.25], lift: 1.6, size: 0.26, seed: 21,
-    colors: [0xcfc7b4, 0xa79c86, 0x6b655b, 0xe2dccd, 0x8a7a5a] });
+  const litter = makeLitter({ count: HIGH ? 30 : 15, box: [-6, 0, -40, 6, 1.2, -12], wind: [0.8, -0.15], lift: 0.6, size: 0.2, seed: 21,
+    colors: [0xcfc7b4, 0xa79c86, 0x6b655b, 0xe2dccd] });
   W.add(litter.mesh);
 
-  // hanging cables across the street (catenaries), merged
+  // overhead wires between the buildings, merged
   const cableGeos = [];
-  for (let i = 0; i < (HIGH ? 30 : 16); i++) {
-    const z1 = -13 - Math.pow(R(), 1.2) * 130, z2 = z1 + (R() - 0.5) * 14;
-    const y1 = 5 + R() * 9, y2 = 5 + R() * 9, sag = 1 + R() * 3.5;
+  for (let i = 0; i < (HIGH ? 24 : 12); i++) {
+    const z1 = -12 - Math.pow(R(), 1.2) * 110, z2 = z1 + (R() - 0.5) * 8;
+    const y1 = 7 + R() * 7, y2 = 7 + R() * 7, sag = 0.6 + R() * 1.6;
     const pts = [];
-    for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push(new THREE.Vector3(-12 + 24 * u, y1 + (y2 - y1) * u - sag * 4 * u * (1 - u), z1 + (z2 - z1) * u)); }
-    if (R() < 0.15) { pts.length = 10; pts.push(pts[9].clone().add(new THREE.Vector3(0.2, -3 - R() * 3, 0))); } // snapped, dangling
-    cableGeos.push(strip(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.03 + R() * 0.03, 4, false)));
+    for (let k = 0; k <= 16; k++) { const u = k / 16; pts.push(new THREE.Vector3(-FRONT + 2 * FRONT * u, y1 + (y2 - y1) * u - sag * 4 * u * (1 - u), z1 + (z2 - z1) * u)); }
+    cableGeos.push(strip(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.025, 4, false)));
   }
-  W.add(new THREE.Mesh(mergeGeometries(cableGeos), new THREE.MeshStandardMaterial({ color: 0x0c0b0a, roughness: 0.7 })));
+  W.add(new THREE.Mesh(mergeGeometries(cableGeos), new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.6 })));
 
-  // neon blade signs, some letters dead, some stuttering
+  // shop signs: vertical blade signs on brackets, one horizontal sign across the end block
   const NEONS = [
-    { text: 'HOTEL', color: '#7dff5a', x: -10.5, y: 3.6, z: -13.6, h: 4.2, vertical: true, dead: [3], flick: [1] },
-    { text: 'NOODLE', color: '#ff9330', x: 10.4, y: 5.0, z: -16.5, h: 4.8, vertical: true, flick: [2, 5] },
-    { text: '24H', color: '#ff3d4a', x: -10.6, y: 7.5, z: -27, h: 2.6, vertical: true, dead: [0] },
-    { text: 'PHARMA', color: '#5aff8c', x: 10.6, y: 6.0, z: -38, h: 5.2, vertical: true, dead: [4], flick: [0] },
-    { text: 'BAR', color: '#ffa040', x: -10.6, y: 4.2, z: -46, h: 2.8, vertical: true, flick: [1] },
-    { text: 'LIQUOR', color: '#ff5a3a', x: 10.6, y: 7.0, z: -60, h: 5.0, vertical: true, dead: [2] },
-    { text: 'OPEN', color: '#9cff5a', x: -10.8, y: 3.4, z: -72, h: 3.2, vertical: true, flick: [0, 3] },
-    { text: 'PAWN', color: '#ff9a3a', x: 10.8, y: 9.0, z: -88, h: 3.6, vertical: true },
+    { text: 'RAMEN', color: '#ff4f9a', x: -8.6, y: 4.6, z: -13.6, h: 4.4, vertical: true, flick: [4] },
+    { text: 'HOTEL', color: '#46e0ff', x: 8.6, y: 5.6, z: -17.5, h: 4.4, vertical: true },
+    { text: '24H', color: '#ff3d4a', x: -8.6, y: 7.6, z: -27, h: 2.6, vertical: true },
+    { text: 'PHARMACY', color: '#5aff9c', x: 8.6, y: 6.4, z: -36, h: 6.2, vertical: true, dead: [6] },
+    { text: 'BAR', color: '#ffa040', x: -8.6, y: 4.4, z: -45, h: 2.8, vertical: true, flick: [1] },
+    { text: 'KARAOKE', color: '#c46aff', x: 8.6, y: 7.0, z: -58, h: 5.6, vertical: true },
+    { text: 'LAUNDRY', color: '#7ab8ff', x: -8.6, y: 5.2, z: -70, h: 5.0, vertical: true },
+    { text: 'OPEN', color: '#ff7a5a', x: 8.6, y: 4.0, z: -86, h: 3.2, vertical: true },
+    { text: 'NOODLE HOUSE', color: '#ffb44a', x: 0, y: 6.2, z: END - 0.2, h: 1.6, vertical: false },
   ];
   const neonMeshes = [];
   NEONS.forEach((n, i) => {
-    const tex = neonTexture(kit, n.text, n.color, n, 'steady');
+    const tex = neonTexture(kit, n.text.replace(/ /g, ' '), n.color, n, 'steady');
     const asp = tex.image.width / tex.image.height;
     const geo = new THREE.PlaneGeometry(n.h * asp, n.h);
     const m1 = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-    m1.color.setScalar(2.2);
+    m1.color.setScalar(2.0);
     const s1 = new THREE.Mesh(geo, m1); s1.position.set(n.x, n.y, n.z); W.add(s1);
     let s2 = null;
     if (n.flick && n.flick.length) {
       const m2 = new THREE.MeshBasicMaterial({ map: neonTexture(kit, n.text, n.color, n, 'flick'), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       s2 = new THREE.Mesh(geo, m2); s2.position.set(n.x, n.y, n.z + 0.02); W.add(s2);
     }
-    // bracket to the facade
-    const br = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(Math.abs(n.x) - 12.2) + 0.3, 0.08, 0.08), metalMat);
-    br.position.set((n.x + Math.sign(n.x) * 12.2) / 2, n.y + n.h * 0.45, n.z); W.add(br);
-    neonMeshes.push({ m1, s2, seed: i * 3.1 + 1, base: 2.2 });
-    lampPos.push(n.x, n.y, n.z + 0.4); const c = new THREE.Color(n.color); glowCol.push(c.r * 0.7, c.g * 0.7, c.b * 0.7);
+    if (n.vertical) {
+      const br = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(Math.abs(n.x) - FRONT) + 0.3, 0.06, 0.06), metalMat);
+      br.position.set((n.x + Math.sign(n.x) * FRONT) / 2, n.y + n.h * 0.45, n.z); W.add(br);
+      const br2 = br.clone(); br2.position.y = n.y - n.h * 0.45; W.add(br2);
+    }
+    neonMeshes.push({ m1, s2, seed: i * 3.1 + 1, base: 2.0 });
+    const c = new THREE.Color(n.color);
+    lampPos.push(n.x, n.y, n.z + 0.4); glowCol.push(c.r * 0.7, c.g * 0.7, c.b * 0.7);
+    if (n.vertical) refl.push([n.x * 0.86, n.z + 3.2, 1.1, 7.5, false, c.r, c.g, c.b, 0.55]);
+    else refl.push([0, END + 4, 9, 9, false, c.r, c.g, c.b, 0.35]);
   });
-  fireSpots.forEach(([x, z]) => { lampPos.push(x, 1.3, z); glowCol.push(1, 0.42, 0.12); });
-  const glows = glowPoints(lampPos, glowCol, 3.2, 0.55);
+  // shop windows spill onto the wet pavement
+  const shopCol = [[1, 0.62, 0.32], [0.85, 0.92, 1], null, [1, 0.35, 0.7], [0.6, 1, 0.82]];
+  for (const un of units) if (un.s && shopCol[un.kind]) { const c = shopCol[un.kind]; refl.push([un.s * (FRONT - 1.6), (un.z0 + un.z1) / 2, un.z0 - un.z1 - 0.4, 3.2, true, c[0], c[1], c[2], 0.32, un.s]); }
+  const glows = glowPoints(lampPos, glowCol, 3.0, 0.5);
   W.add(glows);
 
-  // smog banks and drifting ash (positions are analytic in time)
-  const nSmog = HIGH ? 150 : 70, nAsh = HIGH ? 1800 : 900;
-  const smogBase = new Float32Array(nSmog * 4);
-  for (let i = 0; i < nSmog; i++) smogBase.set([(R() - 0.5) * 30, 1 + R() * 9, -14 - Math.pow(R(), 1.3) * 160, R() * 100], i * 4);
-  const smogPos = new Float32Array(nSmog * 3), smogCol = new Float32Array(nSmog * 3);
-  for (let i = 0; i < nSmog; i++) { const v = 0.65 + R() * 0.35; smogCol.set([0.42 * v, 0.38 * v, 0.27 * v], i * 3); }
-  const smogG = new THREE.BufferGeometry(); smogG.setAttribute('position', new THREE.BufferAttribute(smogPos, 3)); smogG.setAttribute('color', new THREE.BufferAttribute(smogCol, 3));
-  const smog = new THREE.Points(smogG, new THREE.PointsMaterial({ size: 26, map: softDot(kit, 'rgba(255,255,255,0.5)'), vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false, sizeAttenuation: true, fog: true }));
-  smog.frustumCulled = false; W.add(smog);
-  const ashBase = new Float32Array(nAsh * 4);
-  for (let i = 0; i < nAsh; i++) ashBase.set([(R() - 0.5) * 28, R() * 18, -11 - R() * 70, R() * 100], i * 4);
-  const ashPos = new Float32Array(nAsh * 3);
-  const ashG = new THREE.BufferGeometry(); ashG.setAttribute('position', new THREE.BufferAttribute(ashPos, 3));
-  const ash = new THREE.Points(ashG, new THREE.PointsMaterial({ size: 0.06, color: 0x9a9080, transparent: true, opacity: 0.8, depthWrite: false, sizeAttenuation: true, fog: true }));
-  ash.frustumCulled = false; W.add(ash);
+  // light on the wet road: soft streaks under each source, drawn additively just above the surface
+  {
+    const streak = kit.canvasTexture(64, 256, (c, w, h) => {
+      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      const r = kit.rng(4); c.globalCompositeOperation = 'destination-out';
+      for (let i = 0; i < 160; i++) { c.fillStyle = `rgba(0,0,0,${r() * 0.6})`; c.fillRect(r() * w, r() * h, 2 + r() * 10, 1 + r() * 3); }
+      const e = c.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(0,0,0,1)'); e.addColorStop(0.3, 'rgba(0,0,0,0)'); e.addColorStop(0.7, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,1)');
+      c.fillStyle = e; c.fillRect(0, 0, w, h);
+    });
+    const gs = [];
+    for (const [x, z, w, len, alongX, r, g, b, k, side] of refl) {
+      const q = new THREE.PlaneGeometry(w, len); q.rotateX(-Math.PI / 2);
+      if (alongX) q.rotateY(side < 0 ? Math.PI / 2 : -Math.PI / 2);
+      q.translate(x, (Math.abs(x) > 6 && !alongX) || alongX ? 0.135 : 0.015, z);
+      gs.push(setColor(q, new THREE.Color(r * k, g * k, b * k)));
+    }
+    const rm = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshBasicMaterial({ map: streak, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    rm.renderOrder = 2; W.add(rm);
+  }
 
-  // ---------- the crowd ----------
-  const MAXN = HIGH ? 400 : 200;
-  const FILM_N = HIGH ? 300 : 150;
+  // low mist in the street and a light rain (positions are analytic in time)
+  const nSmog = HIGH ? 70 : 35;
+  const smogBase = new Float32Array(nSmog * 4);
+  for (let i = 0; i < nSmog; i++) smogBase.set([(R() - 0.5) * 18, 0.5 + R() * 5, -14 - Math.pow(R(), 1.3) * 110, R() * 100], i * 4);
+  const smogPos = new Float32Array(nSmog * 3), smogCol = new Float32Array(nSmog * 3);
+  for (let i = 0; i < nSmog; i++) { const v = 0.7 + R() * 0.3; smogCol.set([0.34 * v, 0.33 * v, 0.4 * v], i * 3); }
+  const smogG = new THREE.BufferGeometry(); smogG.setAttribute('position', new THREE.BufferAttribute(smogPos, 3)); smogG.setAttribute('color', new THREE.BufferAttribute(smogCol, 3));
+  const smog = new THREE.Points(smogG, new THREE.PointsMaterial({ size: 18, map: softDot(kit, 'rgba(255,255,255,0.5)'), vertexColors: true, transparent: true, opacity: 0.1, depthWrite: false, sizeAttenuation: true, fog: true }));
+  smog.frustumCulled = false; W.add(smog);
+  const nRain = HIGH ? 3500 : 1800;
+  const rSeed = new Float32Array(nRain * 8), rEnd = new Float32Array(nRain * 2), rPos = new Float32Array(nRain * 6);
+  for (let i = 0; i < nRain; i++) {
+    let x, z; do { x = (R() - 0.5) * 22; z = -10 - R() * 60; } while (Math.hypot(x, z - 1) < 11.6);
+    const ph = R(), w = R();
+    for (let e = 0; e < 2; e++) { rSeed.set([x, z, ph, w], i * 8 + e * 4); rEnd[i * 2 + e] = e; rPos.set([x, 0, z], i * 6 + e * 3); }
+  }
+  const rainG = new THREE.BufferGeometry();
+  rainG.setAttribute('position', new THREE.BufferAttribute(rPos, 3)); rainG.setAttribute('aSeed', new THREE.BufferAttribute(rSeed, 4)); rainG.setAttribute('aEnd', new THREE.BufferAttribute(rEnd, 1));
+  const rainMat = new THREE.ShaderMaterial({ vertexShader: rainVert, fragmentShader: rainFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uTop: { value: 16 }, uNear: { value: 12 }, uFar: { value: 50 }, uWind: { value: new THREE.Vector2(0.6, 0.3) }, uColor: { value: new THREE.Color(0.55, 0.58, 0.68) }, uAlpha: { value: 0.1 } } });
+  const rain = new THREE.LineSegments(rainG, rainMat); rain.frustumCulled = false; rain.renderOrder = 5; W.add(rain);
+
+  // ---------- the crowd: people walking the pavements, some under umbrellas ----------
+  const MAXN = HIGH ? 300 : 160;
+  const FILM_N = HIGH ? 180 : 110;
   const uTime = { value: 0 };
-  // people (agent A): image-based crowd rendered from the real rigged human models (js/people.js)
-  const crowd = await makeCrowd(ctx.renderer, { max: MAXN, light: 0xc8a888, ambient: 0x0c0a09 });
+  // image-based crowd rendered from the real rigged human models (js/people.js)
+  const crowd = await makeCrowd(ctx.renderer, { max: MAXN, light: 0xb8b0c8, ambient: 0x0e0c12 });
   W.add(crowd.mesh);
+  const umbG = (() => {
+    const canopy = new THREE.ConeGeometry(0.52, 0.24, 12, 1, true); canopy.translate(0, 0.12, 0);
+    const shaft = new THREE.CylinderGeometry(0.012, 0.012, 0.85, 5); shaft.translate(0, -0.42, 0);
+    return mergeGeometries([strip(canopy), strip(shaft)]);
+  })();
+  const umbs = new THREE.InstancedMesh(umbG, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: 1 }), MAXN);
+  umbs.frustumCulled = false; W.add(umbs);
+  const umbCols = [0x0d0e12, 0x14161c, 0x1c2433, 0x3a0e14, 0x0e2a30, 0x111111];
   const people = [];
   let crowdSeed = -1;
   function buildCrowd(seed) {
     crowdSeed = seed;
     const r = kit.rng(seed);
     people.length = 0;
-    const col = new THREE.Color();
     for (let i = 0; i < MAXN; i++) {
       const k = r();
-      const p = { type: 'walk', x: 0, z: 0, dir: 1, v: 0, head: 0, sc: 0.9 + r() * 0.16 + (r() < 0.1 ? -0.1 : 0) };
-      const omega = 3.7 + r() * 1.5;
-      let walk = 0.75 + r() * 0.3;
-      const hunch = 0.12 + r() * 0.32;
-      if (k < 0.1) { // huddled around a fire
-        const f = fireSpots[Math.floor(r() * 4)];
-        const a = r() * Math.PI * 2, rad = 0.9 + r() * 0.7;
-        p.type = 'stand'; p.x = f[0] + Math.cos(a) * rad; p.z = f[1] + Math.sin(a) * rad;
-        p.head = Math.atan2(f[0] - p.x, f[1] - p.z); walk = 0;
-      } else if (k < 0.2) { // standing still, staring
-        p.type = 'stand'; p.x = (r() - 0.5) * 20; p.z = -14 - Math.pow(r(), 1.3) * 120; p.head = (r() - 0.5) * 6.28; walk = 0;
-      } else if (k < 0.32) { // crossing the street
-        p.type = 'cross'; p.dir = r() < 0.5 ? -1 : 1; p.x = (r() - 0.5) * 30; p.z = -14 - r() * 70;
-        if (p.z < -92 && p.z > -110) p.z = -85;
-        p.v = omega * 0.17 * walk; p.head = p.dir * Math.PI / 2;
-      } else { // along the street, toward or away from the wall
-        p.dir = r() < 0.55 ? -1 : 1;
-        p.x = (r() - 0.5) * 19; p.v = omega * 0.17 * walk;
-        const z = -14 - Math.pow(r(), 1.25) * 140;
-        // walkers coming toward camera start far enough back not to reach the wall during the film
+      const p = { type: 'walk', x: 0, z: 0, dir: 1, v: 0, head: 0, sc: 0.9 + r() * 0.16 + (r() < 0.1 ? -0.1 : 0), umb: false };
+      const omega = 3.9 + r() * 1.4;
+      let walk = 0.85 + r() * 0.25;
+      if (k < 0.12) { // waiting in a shop doorway or under an awning
+        p.type = 'stand'; const s = r() < 0.5 ? -1 : 1; p.x = s * (FRONT - 0.6 - r() * 0.8); p.z = -16 - Math.pow(r(), 1.2) * 100;
+        p.head = s > 0 ? -Math.PI / 2 + (r() - 0.5) * 1.2 : Math.PI / 2 + (r() - 0.5) * 1.2; walk = 0;
+      } else if (k < 0.2) { // crossing the road
+        p.type = 'cross'; p.dir = r() < 0.5 ? -1 : 1; p.x = (r() - 0.5) * 18; p.z = -16 - r() * 60;
+        p.v = omega * 0.17 * walk; p.head = p.dir * Math.PI / 2; p.umb = r() < 0.5;
+      } else { // along the pavements, keeping to their side
+        const s = r() < 0.5 ? -1 : 1;
+        p.dir = r() < 0.5 ? -1 : 1;
+        p.x = s * (6.5 + r() * (FRONT - 7.4)); p.v = omega * 0.17 * walk;
+        const z = -14 - Math.pow(r(), 1.2) * 120;
         p.z = p.dir > 0 ? Math.min(z, -16 - p.v * 36) : Math.min(z, -16.6);
-        p.head = (p.dir > 0 ? 0 : Math.PI) + (r() - 0.5) * 0.25;
+        p.head = (p.dir > 0 ? 0 : Math.PI) + (r() - 0.5) * 0.12; p.umb = r() < 0.45;
       }
-      p.wob = r() * 6.28;
-      p.phase = r() * 6.28 + hunch * 0; p.walking = walk > 0 ? 1 : 0; p.model = Math.floor(r() * 64); p.tint = 0.6 + r() * 0.5;
+      p.wob = r() * 6.28; p.phase = r() * 6.28; p.walking = walk > 0 ? 1 : 0; p.model = Math.floor(r() * 64); p.tint = 0.6 + r() * 0.5;
+      p.ucol = new THREE.Color(umbCols[Math.floor(r() * umbCols.length)]);
       people.push(p);
     }
-    void col;
   }
   buildCrowd(FILM_SEED);
-  const ZN = -14, ZF = -160, ZSPAN = ZN - ZF;
+  const ZN = -14, ZF = END + 2, ZSPAN = ZN - ZF;
   function updateCrowd(t, count) {
+    let nu = 0;
     for (let i = 0; i < count; i++) {
       const p = people[i];
       let x = p.x, z = p.z, fade = 1;
       if (p.type === 'walk') {
         z = p.z + p.dir * p.v * t; z = ZF + (((z - ZF) % ZSPAN) + ZSPAN) % ZSPAN;
-        x += Math.sin(t * 0.21 + p.wob) * 0.35;
-        fade = Math.min(1, (ZN - z) / 2.5, (z - ZF) / 8);
-        if (x > 5.4 || x < -5.4) { /* on the sidewalk */ }
+        x += Math.sin(t * 0.21 + p.wob) * 0.12;
+        fade = Math.min(1, (ZN - z) / 2.5, (z - ZF) / 6);
       } else if (p.type === 'cross') {
-        x = p.x + p.dir * p.v * t; x = -16 + (((x + 16) % 32) + 32) % 32;
-        fade = Math.min(1, (12.3 - Math.abs(x)) / 0.5);
+        x = p.x + p.dir * p.v * t; x = -FRONT + (((x + FRONT) % (2 * FRONT)) + 2 * FRONT) % (2 * FRONT);
+        fade = Math.min(1, (FRONT - 0.3 - Math.abs(x)) / 0.6);
       }
       const y = Math.abs(x) > 6 ? 0.12 : 0;
-      const a = p.head + (p.type === 'stand' ? Math.sin(t * 0.13 + p.wob) * 0.25 : Math.sin(t * 0.35 + p.wob) * 0.05);
-      // gait locked to ground speed (≈1.35 m per two-step cycle) so feet do not slide
+      const a = p.head + (p.type === 'stand' ? Math.sin(t * 0.13 + p.wob) * 0.25 : Math.sin(t * 0.35 + p.wob) * 0.04);
       const at = p.walking ? p.v * t / 1.35 * 1.03 + p.phase : t + p.phase;
-      crowd.set(i, x, y, z, a, { walk: p.walking, t: at, model: p.model, scale: p.sc * 1.02, fade: Math.max(0, fade), tint: p.tint });
+      const f = Math.max(0, fade);
+      crowd.set(i, x, y, z, a, { walk: p.walking, t: at, model: p.model, scale: p.sc * 1.02, fade: f, tint: p.tint });
+      if (p.umb && f > 0.01) {
+        M.compose(V.set(x + 0.08, y + 1.98 * p.sc, z), Q.identity(), S.setScalar(f * p.sc)); umbs.setMatrixAt(nu, M); umbs.setColorAt(nu, p.ucol); nu++;
+      }
     }
+    umbs.count = nu; umbs.instanceMatrix.needsUpdate = true; if (umbs.instanceColor) umbs.instanceColor.needsUpdate = true;
     crowd.commit();
   }
 
-  // ---------- LED spill: dirty sodium orange ----------
-  vol.setSpill(0xd08a4c, 34);
+  // ---------- LED spill: neon violet over a cool street ----------
+  vol.setSpill(0x9a7ab8, 30);
 
   // ================================================================ physical stage
-  const physAsphalt = new THREE.MeshStandardMaterial({ map: asD || asphalt.map, normalMap: asN, roughnessMap: asphalt.rough, roughness: 1, color: asD ? 0x7a756c : 0x9a948a, metalness: 0, envMap: W.environment || null, envMapIntensity: 0.7 });
+  const physAsphalt = new THREE.MeshStandardMaterial({ map: asD || asphalt.map, normalMap: asN, roughnessMap: asphalt.rough, roughness: 0.45, color: asD ? 0x6a6662 : 0x8a8480, metalness: 0.08, envMap: W.environment || null, envMapIntensity: 1.3 });
   const rp = kit.rng(66);
   const patchG = new THREE.ShapeGeometry(arcPatchShape(-10.6, 10.6, 1.3, 0.5, rp), 1);
   patchG.rotateX(-Math.PI / 2); patchG.translate(0, 0.006, 0);
   const patch = new THREE.Mesh(uvFromXZ(patchG, 12), physAsphalt); patch.receiveShadow = true; group.add(patch);
-  const physPave = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.92, roughnessMap: kit.noiseTexture(256, 5), color: 0x8c8476, envMap: W.environment || null, envMapIntensity: 0.4 });
+  const physPave = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.55, roughnessMap: kit.noiseTexture(256, 5), color: 0x8c8476, envMap: W.environment || null, envMapIntensity: 0.4 });
   for (const s of [-1, 1]) {
     const shp = s > 0 ? arcPatchShape(6.0, 11, 2.7, 0, rp) : arcPatchShape(-11, -6.0, 2.7, 0, rp);
     const g = new THREE.ExtrudeGeometry(shp, { depth: 0.12, bevelEnabled: false, curveSegments: 1 });
@@ -668,85 +695,47 @@ export async function create(ctx) {
     const m = new THREE.Mesh(uvFromXZ(g, 6), physPave); m.receiveShadow = true; group.add(m);
   }
 
-  // physical rubble, bricks and trash, concentrated at the floor-to-wall seam and along the kerbs
-  const physRubbleMat = new THREE.MeshStandardMaterial({ color: debD ? 0xb0a89c : 0x8c867c, roughness: 0.95, map: debD || kit.mat.concrete.map, normalMap: debN, bumpMap: debD ? null : kit.noiseTexture(128, 13), bumpScale: 1.5, envMap: W.environment || null, envMapIntensity: 0.3 });
-  const nPR = HIGH ? 150 : 90;
-  const pr = new THREE.InstancedMesh(rockGeometry(kit.rng(9), 1), physRubbleMat, nPR);
-  let iPR = 0;
-  for (let i = 0; i < nPR * 2 && iPR < nPR; i++) {
-    let x, z, sc; const k = rp();
-    if (k < 0.55) { const a = (rp() - 0.5) * 2.35; const rr = 10.95 - rp() * 1.3; x = Math.sin(a) * rr; z = 1 - Math.cos(a) * rr; sc = 0.05 + Math.pow(rp(), 2) * 0.32; }
-    else if (k < 0.85) { const s = rp() < 0.5 ? -1 : 1; x = s * (5.75 - rp() * 0.9); z = -2.6 - rp() * 6; sc = 0.04 + Math.pow(rp(), 2) * 0.2; }
-    else { x = (rp() - 0.5) * 10; z = -2 - rp() * 7; sc = 0.03 + rp() * 0.07; }
-    if (Math.hypot(x, z - 1) > 10.94) continue;
-    E.set(rp() * 6, rp() * 6, rp() * 6); Q.setFromEuler(E);
-    M.compose(V.set(x, sc * 0.25 + (Math.abs(x) > 6.05 && z < -2.7 ? 0.12 : 0), z), Q, S.set(sc * (0.8 + rp() * 0.6), sc, sc * (0.8 + rp() * 0.6)));
-    pr.setMatrixAt(iPR, M);
-    const v = 0.65 + rp() * 0.45; pr.setColorAt(iPR, new THREE.Color(v, v * 0.96, v * 0.9));
-    iPR++;
+  // a couple of real bin bags at the kerb (they match the virtual ones)
+  if (bagG) for (const [x, z, r, sc] of [[5.5, -6.2, 1.2, 1.0], [5.9, -5.6, 2.6, 0.85]]) {
+    const b = (x === 5.5 ? bagG : { scene: bagG.scene.clone() }).scene; b.position.set(x, 0.12, z); b.rotation.y = r; b.scale.setScalar(sc); b.traverse((o) => { if (o.isMesh) o.castShadow = true; }); group.add(b);
   }
-  pr.count = iPR;
-  group.add(pr);
-  const brickMat = new THREE.MeshStandardMaterial({ color: 0x5a3a2e, roughness: 0.92 });
-  const nB = 24;
-  const bricks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.215, 0.065, 0.1025), brickMat, nB);
-  for (let i = 0; i < nB; i++) {
-    const cl = i < 10 ? [-1.8, -8.4] : [3.0, -8.6];
-    const x = cl[0] + (rp() - 0.5) * 2.4, z = cl[1] + (rp() - 0.5) * 1.6;
-    E.set((rp() - 0.5) * 0.6, rp() * 6, (rp() - 0.5) * 0.6); Q.setFromEuler(E);
-    M.compose(V.set(x, 0.035 + rp() * 0.06, z), Q, S.set(1, 1, 1)); bricks.setMatrixAt(i, M);
-    const v = 0.6 + rp() * 0.5; bricks.setColorAt(i, new THREE.Color(v, v * 0.9, v * 0.85));
-  }
-  group.add(bricks);
-  // a broken concrete slab leaning on rubble, a tyre, and a fallen street sign
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.14, 0.9), physRubbleMat);
-  slab.position.set(-5.0, 0.28, -6.9); slab.rotation.set(0.1, 0.5, 0.32); group.add(slab);
-  const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.1, 10, 24), new THREE.MeshStandardMaterial({ color: 0x161514, roughness: 0.88 }));
-  tyre.position.set(2.4, 0.1, -4.4); tyre.rotation.x = -Math.PI / 2 + 0.08;
-  if (tyreG) { const ty = tyreG.scene; ty.position.set(2.4, 0.085, -4.4); ty.rotation.set(-Math.PI / 2 + 0.08, 0, 0.4); group.add(ty); } else group.add(tyre);
-  // real bin bags and a split box dumped against the kerb (they match the virtual ones)
-  if (bagG) for (const [x, z, r, sc] of [[-5.3, -3.6, 0.4, 1.05], [-5.8, -4.3, 2.1, 0.92], [-4.9, -4.5, 4.0, 0.8], [5.4, -6.2, 1.2, 1.0]]) {
-    const b = (x === -5.3 ? bagG : { scene: bagG.scene.clone() }).scene; b.position.set(x, 0, z); b.rotation.y = r; b.scale.setScalar(sc); b.traverse((o) => { if (o.isMesh) o.castShadow = true; }); group.add(b);
-  }
-  if (boxG) for (const [x, z, r] of [[-4.6, -3.9, 0.6], [5.9, -5.5, 2.3]]) { const b = boxG.scene.clone(); b.position.set(x, 0.17, z); b.rotation.set(0.05, r, 0.12); group.add(b); }
-  const signPole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 2.6, 8), metalMat);
-  signPole.position.set(7.4, 0.17, -4.0); signPole.rotation.set(0, 0.4, Math.PI / 2 - 0.06); group.add(signPole);
 
-  // practical fire in a drum (real, with a real light)
-  const DX = -3.9, DZ = -7.1;
-  const rustTex = kit.canvasTexture(256, 256, (c, w, h) => {
-    const r = kit.rng(12); c.fillStyle = '#4a2a1a'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 3000; i++) { const v = r(); c.fillStyle = v < 0.5 ? `rgba(110,52,24,${r() * 0.5})` : `rgba(20,14,10,${r() * 0.5})`; c.fillRect(r() * w, r() * h, 1 + r() * 4, 1 + r() * 4); }
-    for (let i = 0; i < 40; i++) { const x = r() * w; const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(15,10,8,0.7)'); g.addColorStop(0.4 + r() * 0.5, 'rgba(15,10,8,0)'); c.fillStyle = g; c.fillRect(x, 0, 2 + r() * 8, h); }
-    c.fillStyle = 'rgba(8,6,5,0.85)'; c.fillRect(0, 0, w, 18);
-  });
-  rustTex.wrapS = THREE.RepeatWrapping;
-  const pDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.45, map: rustTex, side: THREE.DoubleSide }));
-  pDrum.position.set(DX, 0.44, DZ);
-  if (stoveG) { const st = stoveG.scene; st.position.set(DX, 0, DZ); st.rotation.y = 0.7; st.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.material = o.material.clone(); } }); group.add(st); }
-  else {
-    group.add(pDrum);
-    for (const y of [0.3, 0.6]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.012, 6, 28), pDrum.material); ring.rotation.x = Math.PI / 2; ring.position.set(DX, y, DZ); group.add(ring); }
-  }
-  const pFlameMat = new THREE.ShaderMaterial({ vertexShader: flameVert, fragmentShader: flameFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uSeed: { value: 3.7 }, uAmp: { value: 0 }, uScale: { value: 0.7 } } });
-  const pFlame = new THREE.Mesh(flameGeo, pFlameMat); pFlame.position.set(DX, 0.85, DZ); pFlame.frustumCulled = false; group.add(pFlame);
-  const pFire = new THREE.PointLight(0xff7a2e, 0, 7, 2); pFire.position.set(DX, 1.35, DZ); group.add(pFire);
-  // green "neon" lamp off camera left, matching the virtual HOTEL sign
-  const pGreen = new THREE.PointLight(0x86ff70, 0, 12, 1.6); pGreen.position.set(-8.6, 3.6, -5.2); group.add(pGreen);
+  // a real street-food stall on the left pavement: counter, awning, stools, a steaming pot and its lamp
+  const DX = -7.9, DZ = -5.2;
+  const stall = new THREE.Group(); stall.position.set(DX, 0.12, DZ); stall.rotation.y = 0.12; group.add(stall);
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.32, metalness: 0.85 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5a3a24, roughness: 0.6, map: kit.noiseTexture(128, 61, { contrast: 1.4 }) });
+  const counter = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.0, 2.4), woodMat); counter.position.set(0, 0.5, 0); stall.add(counter);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 2.5), steelMat); top.position.set(0.05, 1.03, 0); stall.add(top);
+  for (const z of [-1.2, 1.2]) for (const x of [-0.45, 0.6]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.4, 8), metalMat); post.position.set(x, 1.2, z); stall.add(post); }
+  const awnTex = kit.canvasTexture(256, 64, (c, w, h) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#e8e2d4' : '#8a1c22'; c.fillRect(i * 32, 0, 32, h); } c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(0, h - 10, w, 10); });
+  const awnG = new THREE.PlaneGeometry(1.5, 2.7); awnG.rotateX(-Math.PI / 2);
+  const awn = new THREE.Mesh(awnG, new THREE.MeshStandardMaterial({ map: awnTex, roughness: 0.8, side: THREE.DoubleSide }));
+  awn.rotation.z = -0.28; awn.position.set(0.15, 2.4, 0); stall.add(awn);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.32, 20), steelMat); pot.position.set(-0.1, 1.22, 0.55); stall.add(pot);
+  const pot2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.22, 18), steelMat); pot2.position.set(-0.1, 1.17, -0.1); stall.add(pot2);
+  for (const z of [-0.8, 0.0, 0.8]) { const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.06, 14), new THREE.MeshStandardMaterial({ color: 0x8a1c22, roughness: 0.5 })); stool.position.set(0.95, 0.62, z); stall.add(stool); const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 0.6, 8), metalMat); leg.position.set(0.95, 0.3, z); stall.add(leg); }
+  const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd8a0 });
+  for (const z of [-0.8, 0.8]) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), bulbMat); bulb.position.set(0.2, 2.05, z); stall.add(bulb); }
+  const pFire = new THREE.PointLight(0xffb070, 0, 6, 2); pFire.position.set(DX + 0.3, 2.0, DZ); group.add(pFire);
+  const potSteam = makePuffs([new THREE.Vector3(DX - 0.05, 1.42, DZ + 0.62)], { per: 6, period: 4.5, rise: 0.55, drift: [0.12, 0.02], grow: 1.6, size: 0.45, color: 0xd8d4d0, opacity: 0.28 });
+  group.add(potSteam.points);
+  // a pink lamp off camera left matches the virtual RAMEN sign
+  const pGreen = new THREE.PointLight(0xff5aa0, 0, 12, 1.6); pGreen.position.set(-8.6, 3.6, -3.2); group.add(pGreen);
 
   // stand-ins (agent A): real rigged actors in dark coats, idling deterministically from state.time
   const standIns = await kit.people([
-    { model: 'man_coat', clip: 'idle', pos: [-1.7, 0, -5.2], rotY: 0.3, timeOffset: 0.4 },
-    { model: 'woman_coat', clip: 'idle', pos: [0.9, 0, -7.4], rotY: Math.PI - 0.15, timeOffset: 1.3 },
-    { model: 'man_work', clip: 'idle', pos: [DX + 0.72, 0, DZ + 0.4], timeOffset: 0.9, tint: 0x8a8070 },
+    { model: 'man_coat', clip: 'idle', pos: [-6.6, 0.12, -6.3], timeOffset: 0.4 },
+    { model: 'woman_coat', clip: 'idle', pos: [0.6, 0, -6.8], rotY: Math.PI - 0.35, timeOffset: 1.3 },
+    { model: 'man_work', clip: 'idle', pos: [DX - 0.7, 0.12, DZ - 0.1], timeOffset: 0.9, tint: 0x8a8070 },
   ]);
   const [m1, m2, m3] = standIns.map((p) => p.root);
-  m3.rotation.y = Math.atan2(DX - m3.position.x, DZ - m3.position.z);
+  m1.rotation.y = Math.atan2(DX - m1.position.x, DZ - m1.position.z);
+  m3.rotation.y = Math.PI / 2;
   standIns.forEach((p) => { group.add(p.root); p.root.traverse((o) => { if (o.isMesh) o.material.envMap = W.environment || null; }); });
   // tape marks at their feet
   const tapeMat = new THREE.MeshStandardMaterial({ color: 0xff4fa0, roughness: 0.6, emissive: 0x401028, emissiveIntensity: 0.4 });
-  for (const m of [m1, m2]) for (const r of [0, Math.PI / 2]) {
+  for (const m of [m2]) for (const r of [0, Math.PI / 2]) {
     const t = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.05), tapeMat); t.rotation.set(-Math.PI / 2, 0, r + 0.3); t.position.set(m.position.x, 0.009, m.position.z + 0.3); group.add(t);
   }
 
@@ -777,12 +766,11 @@ export async function create(ctx) {
   // a tiny "preview" of the street for the monitor thumbnail
   const thumb = document.createElement('canvas'); thumb.width = 320; thumb.height = 180;
   { const c = thumb.getContext('2d'); const tr = kit.rng(5);
-    const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#2a2526'); g.addColorStop(0.55, '#8a7a52'); g.addColorStop(1, '#3a3630'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-    c.fillStyle = '#5c5448'; c.fillRect(150, 40, 22, 80);
-    for (let i = 0; i < 9; i++) { const h = 40 + tr() * 90; const w = 18 + tr() * 22; const x = i * (140 / 9); c.fillStyle = `rgb(${50 - i * 3},${46 - i * 3},${40 - i * 3})`; c.fillRect(140 - x - w, 120 - h + i * 4, w, h + 60); c.fillRect(180 + x, 120 - h + i * 4, w, h + 60); }
-    c.fillStyle = '#2a2824'; c.beginPath(); c.moveTo(0, 180); c.lineTo(150, 118); c.lineTo(172, 118); c.lineTo(320, 180); c.fill();
-    for (let i = 0; i < 40; i++) { const y = 125 + tr() * 50; const s = (y - 110) / 70; c.fillStyle = '#141210'; c.fillRect(40 + tr() * 240, y - 16 * s, 4 * s, 16 * s); }
-    c.fillStyle = '#7dff5a'; c.fillRect(70, 70, 6, 22); c.fillStyle = '#ff9330'; c.fillRect(240, 60, 6, 26);
+    const g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#0c0d14'); g.addColorStop(0.6, '#2a2232'); g.addColorStop(1, '#141218'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
+    for (let i = 0; i < 8; i++) { const h = 50 + tr() * 50; const w = 20 + tr() * 18; const x = i * (130 / 8); c.fillStyle = `rgb(${34 - i * 2},${32 - i * 2},${40 - i * 2})`; c.fillRect(140 - x - w, 125 - h + i * 3, w, h + 60); c.fillRect(180 + x, 125 - h + i * 3, w, h + 60); }
+    c.fillStyle = '#1a1820'; c.beginPath(); c.moveTo(0, 180); c.lineTo(148, 122); c.lineTo(174, 122); c.lineTo(320, 180); c.fill();
+    for (const [x, y, col] of [[70, 60, '#ff4f9a'], [250, 55, '#46e0ff'], [95, 95, '#ffa040'], [222, 88, '#5aff9c']]) { c.fillStyle = col; c.fillRect(x, y, 6, 26); c.globalAlpha = 0.35; c.fillRect(x - 2, 150, 10, 24); c.globalAlpha = 1; }
+    for (let i = 0; i < 30; i++) { const y = 128 + tr() * 46; const s = (y - 110) / 70; c.fillStyle = '#0a0a0c'; const x = tr() < 0.5 ? 30 + tr() * 90 : 200 + tr() * 90; c.fillRect(x, y - 16 * s, 4 * s, 16 * s); }
   }
   const small = document.createElement('canvas');
   let lastScreenKey = '';
@@ -797,7 +785,7 @@ export async function create(ctx) {
     c.fillText('Image generator', 24, 27);
     c.fillStyle = '#8b939b'; c.font = '500 24px "Barlow Condensed", Arial, sans-serif'; c.textBaseline = 'alphabetic';
     c.fillText('Prompt', 24, 96);
-    const prompt = `derelict city street at dusk, smog, crowd of ${count} slow walkers, broken neon, burnt-out cars, oil-drum fires, cinematic, 35mm`;
+    const prompt = `narrow shopping street at night in light rain, wet asphalt, neon shop signs, ${count} pedestrians, some with umbrellas, steam from a noodle stall, cinematic, 35mm`;
     c.fillStyle = '#eef0ea'; c.font = '500 30px "Barlow Condensed", Arial, sans-serif';
     const words = prompt.split(' '); let line = '', y = 136;
     for (const wd of words) { const tl = line ? line + ' ' + wd : wd; if (c.measureText(tl).width > 540) { c.fillText(line, 24, y); y += 38; line = wd; } else line = tl; }
@@ -849,7 +837,7 @@ export async function create(ctx) {
   group.traverse((o) => { if (o.isMesh && o.material && o.material.envMap && o.material.envMap === W.environment && !physEnv.some((e) => e[0] === o.material)) physEnv.push([o.material, o.material.envMapIntensity]); });
 
   // ---------- update ----------
-  const smogA = smogG.attributes.position, ashA = ashG.attributes.position;
+  const smogA = smogG.attributes.position;
   return {
     update(state) {
       const walk = state.mode === 'walk';
@@ -868,26 +856,25 @@ export async function create(ctx) {
       vol.update(state);
 
       const t = state.localTime, T = state.time;
-      const fire = (s) => 0.72 + 0.14 * Math.sin(T * 11.3 + s) + 0.09 * Math.sin(T * 23.1 + s * 2.1) + 0.06 * Math.sin(T * 4.7 + s * 0.7);
+      const flick = (k) => 0.9 + 0.06 * Math.sin(T * 7.3 + k) + 0.04 * Math.sin(T * 13.1 + k * 2.1);
       // physical practicals follow the reveal (they are switched on with the scene)
       const on = kit.smooth(0.15, 0.7, state.reveal);
-      pFlameMat.uniforms.uTime.value = T; pFlameMat.uniforms.uAmp.value = on;
-      pFire.intensity = 5.5 * on * fire(1.3);
-      const g0 = NEONS[0];
-      const neonFlick = (seed) => { const burst = Math.sin(T * 0.6 + seed * 2.3) > 0.55; return burst ? (hash1(Math.floor(T * 15) + seed * 91) > 0.45 ? 1 : 0.08) : 1; };
-      pGreen.intensity = 9 * on * (0.85 + 0.15 * neonFlick(neonMeshes[0].seed)); void g0;
+      pFire.intensity = 4.5 * on * flick(1.3);
+      bulbMat.color.setScalar(0.15 + 0.85 * on);
+      const neonFlick = (seed) => { const burst = Math.sin(T * 0.6 + seed * 2.3) > 0.7; return burst ? (hash1(Math.floor(T * 15) + seed * 91) > 0.4 ? 1 : 0.15) : 1; };
+      pGreen.intensity = 8 * on * (0.9 + 0.1 * neonFlick(neonMeshes[0].seed));
       drawScreen(Math.min(1, rv), seed, count);
       for (const [m, base] of physEnv) m.envMapIntensity = base * rv;
 
       if (vol.reveal <= 0.001 && !state.active) return;
       uTime.value = t;
       skyMat.uniforms.uTime.value = T;
-      steam.update(T); litter.update(T);
+      steam.update(T); litter.update(T); potSteam.update(T);
+      rainMat.uniforms.uTime.value = T;
       updateCrowd(t, count);
       standIns.update(T);
-      fireL.intensity = 30 * fire(0.4);
-      neonL.intensity = 26 * (0.8 + 0.2 * neonFlick(neonMeshes[0].seed));
-      flames.forEach((f, i) => { f.material.uniforms.uTime.value = T; f.material.uniforms.uAmp.value = fire(i * 1.7); });
+      stallL.intensity = 26 * flick(0.4);
+      neonL.intensity = 24 * (0.85 + 0.15 * neonFlick(neonMeshes[0].seed));
       neonMeshes.forEach((n) => {
         const f = neonFlick(n.seed);
         n.m1.color.setScalar(n.base * (0.92 + 0.08 * Math.sin(T * 50 + n.seed)));
@@ -895,18 +882,11 @@ export async function create(ctx) {
       });
       for (let i = 0; i < nSmog; i++) {
         const o = i * 4;
-        let x = smogBase[o] + T * 0.35 + Math.sin(T * 0.05 + smogBase[o + 3]) * 2;
-        x = -15 + (((x + 15) % 30) + 30) % 30;
-        smogA.array[i * 3] = x; smogA.array[i * 3 + 1] = smogBase[o + 1] + Math.sin(T * 0.07 + smogBase[o + 3]) * 0.6; smogA.array[i * 3 + 2] = smogBase[o + 2];
+        let x = smogBase[o] + T * 0.18 + Math.sin(T * 0.05 + smogBase[o + 3]) * 2;
+        x = -9 + (((x + 9) % 18) + 18) % 18;
+        smogA.array[i * 3] = x; smogA.array[i * 3 + 1] = smogBase[o + 1] + Math.sin(T * 0.07 + smogBase[o + 3]) * 0.4; smogA.array[i * 3 + 2] = smogBase[o + 2];
       }
       smogA.needsUpdate = true;
-      for (let i = 0; i < nAsh; i++) {
-        const o = i * 4, ph = ashBase[o + 3];
-        let y = ashBase[o + 1] - T * (0.25 + (ph % 1) * 0.25); y = ((y % 18) + 18) % 18;
-        let x = ashBase[o] + T * 0.4 + Math.sin(T * 0.8 + ph) * 0.4; x = -14 + (((x + 14) % 28) + 28) % 28;
-        ashA.array[i * 3] = x; ashA.array[i * 3 + 1] = y; ashA.array[i * 3 + 2] = ashBase[o + 2] + Math.cos(T * 0.6 + ph) * 0.3;
-      }
-      ashA.needsUpdate = true;
     },
     dispose() {},
   };

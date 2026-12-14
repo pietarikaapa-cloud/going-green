@@ -50,10 +50,10 @@ export const meta = {
     ],
     reveal: [{ t: 0, v: 0 }, { t: 2.2, v: 0 }, { t: 8.6, v: 1 }],
     captions: [
-      { t: 1.2, d: 5.4, text: 'Stage one starts bare: black LED modules, a concrete floor and an empty performance area.' },
-      { t: 7.2, d: 5.8, text: 'Now it is northern Lapland in kaamos, the polar night, when the sun stays below the horizon for weeks.' },
-      { t: 13.4, d: 5.8, text: 'No unit flew to the Arctic, though a real stage would still send a small team to film or scan it.' },
-      { t: 19.6, d: 5.8, text: 'No generators in the cold, no waiting for light. But the wall and its computers draw power too.' },
+      { t: 1.2, d: 5.4, text: 'Stage one starts as a bare volume: black LED modules, a concrete floor and an empty space to perform in.' },
+      { t: 7.2, d: 5.8, text: 'Then the wall comes up on northern Lapland in kaamos, the weeks of polar night when the sun stays below the horizon.' },
+      { t: 13.4, d: 5.8, text: 'A real stage would still send a small team north to film or scan the place, but the full unit stays at home.' },
+      { t: 19.6, d: 5.8, text: 'The cold, the dark and the waiting for light are left behind, though the wall and its computers draw power of their own.' },
     ],
   },
 };

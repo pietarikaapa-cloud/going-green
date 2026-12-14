@@ -64,9 +64,9 @@ export const meta = {
     ],
     reveal: [{ t: 0, v: 0 }, { t: 1.2, v: 0 }, { t: 7.3, v: 0.4 }, { t: 8.9, v: 0.4 }, { t: 19, v: 1 }],
     captions: [
-      { t: 1.2, d: 5.6, text: 'A town flooding in a storm. Traditionally this means a water tank or a real street under water.' },
-      { t: 7, d: 6, text: 'Here the street, the bridge, the storm and even the water at the bus stop are digital. The props stay dry.' },
-      { t: 13.2, d: 5.8, text: 'No tank to fill, heat and pump out, no set to dry out, and far less risk for the crew.' },
+      { t: 1.2, d: 5.6, text: 'A town flooding in a storm, a scene that usually means a water tank or a real street under water.' },
+      { t: 7, d: 6, text: 'Here the street, the bridge, the storm and the water around the bus stop are digital, and the props stay dry.' },
+      { t: 13.2, d: 5.8, text: 'Without a tank to fill, heat and pump out, or a set to dry afterwards, the crew also works at far less risk.' },
       { t: 19.2, d: 6, text: 'The cost moves elsewhere: realistic water simulation takes many hours of GPU and render-farm time.' },
     ],
   },
@@ -879,12 +879,8 @@ export async function create(ctx) {
     boxes.push([...toW(-1.6, 0.65), 0.05, 0.05, r], [...toW(1.6, 0.65), 0.05, 0.05, r], [...toW(-2.2, 0.4), 0.05, 0.05, r]);
   }
 
-  // an actor in a raincoat waiting under the bus shelter (shelter-local (0.5, 0.15), facing out of it)
-  const actors = await kit.people([
-    { model: 'man_casual', clip: 'idle', pos: [5.3 + Math.cos(shelter.rotation.y) * 0.5 + Math.sin(shelter.rotation.y) * 0.15, 0, -4.9 - Math.sin(shelter.rotation.y) * 0.5 + Math.cos(shelter.rotation.y) * 0.15],
-      rotY: -0.7, tint: 0x3d4a3a, timeOffset: 0.4 },
-  ]);
-  for (const a of actors) group.add(a.root);
+  // no one waits in the shelter: a real person would be standing in the rising (digital) water
+  const actors = { update() {} };
 
   // --- bench (cast-iron ends, timber slats)
   const bench = new THREE.Group();

@@ -128,14 +128,14 @@ export const meta = {
     ],
     reveal: [{ t: 0, v: 0 }, { t: 1, v: 0 }, { t: 5, v: 1 }],
     captions: [
-      { t: 1, d: 5.6, text: 'Stage six follows the power. This desert might come from an AI image model, computed on a machine somewhere.' },
-      { t: 6.8, d: 5.8, text: 'Into a data centre. Data centres used about 485 TWh in 2025, and the IEA expects about 950 TWh by 2030.' },
-      { t: 12.8, d: 5.8, text: 'Per task: a chatbot answer about 0.24–0.3 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.' },
-      { t: 18.8, d: 6, text: 'Servers turn it all into heat, often removed by evaporating water: an estimated 700,000 litres on site to train GPT-3.' },
-      { t: 25, d: 5.4, text: 'Same job, different grid: on Poland\'s coal-heavy power it emits about 20 times more CO₂ than in Norway.' },
-      { t: 30.6, d: 5.8, text: 'Where it lands: data centres used 23% of Ireland\'s metered electricity in 2025, and about a quarter of Virginia\'s in 2023.' },
-      { t: 36.6, d: 5.6, text: 'Electronics need mined cobalt, copper and gallium. In 2022 the world produced 62 million tonnes of e-waste.' },
-      { t: 42.4, d: 5.8, text: 'The footprint does not vanish. It is displaced: to grids, water, mines and e-waste sites far from the set.' },
+      { t: 1, d: 5.6, text: 'Stage six follows the power. A desert like this one might come from an AI image model running on a machine somewhere.' },
+      { t: 6.8, d: 5.8, text: 'That machine sits in a data centre. Data centres used about 485 TWh in 2025, and the IEA expects about 950 TWh by 2030.' },
+      { t: 12.8, d: 5.8, text: 'Each task has its cost: about 0.24–0.3 Wh for a chatbot answer, 3 Wh for an image, around 1 kWh for five seconds of AI video.' },
+      { t: 18.8, d: 6, text: 'Almost all of it ends up as heat, often carried off by evaporating water: an estimated 700,000 litres on site to train GPT-3.' },
+      { t: 25, d: 5.4, text: 'Where the job runs matters: on Poland\'s coal-heavy grid it emits about 20 times more CO₂ than in Norway.' },
+      { t: 30.6, d: 5.8, text: 'And the load lands somewhere: data centres used 23% of Ireland\'s metered electricity in 2025, and about a quarter of Virginia\'s in 2023.' },
+      { t: 36.6, d: 5.6, text: 'The hardware needs mined cobalt, copper and gallium, and in 2022 the world produced 62 million tonnes of e-waste.' },
+      { t: 42.4, d: 5.8, text: 'The footprint doesn\'t leave the production. It moves to grids, water, mines and e-waste sites far from the set.' },
     ],
   },
 };
@@ -299,18 +299,25 @@ function plumeMaterial(uTime, color = 0xe8e4dc, rise = 22, grow = 1) {
     uniforms: { uTime, uColor: { value: new THREE.Color(color) }, uScale: { value: 900 * grow }, uRise: { value: rise }, uGrow: { value: grow } },
     vertexShader: `
       attribute vec4 aSeed; // x,z jitter, phase, speed
-      uniform float uTime; uniform float uScale; uniform float uRise; uniform float uGrow; varying float vA;
+      uniform float uTime; uniform float uScale; uniform float uRise; uniform float uGrow; varying float vA; varying float vS;
       void main() {
         float ph = fract(aSeed.z + uTime * aSeed.w);
-        vec3 p = position + vec3(aSeed.x * (0.4 + ph * 3.0) * uGrow + ph * ph * 9.0 * uGrow, ph * uRise, aSeed.y * (0.4 + ph * 3.0) * uGrow - ph * 2.0 * uGrow);
+        float up = 1.0 - (1.0 - ph) * (1.0 - ph);   // fast off the fan, slowing as it cools and spreads
+        float spread = (0.7 + ph * 5.5) * uGrow;
+        vec3 p = position + vec3(aSeed.x * spread + ph * ph * 14.0 * uGrow, up * uRise, aSeed.y * spread - ph * 3.0 * uGrow);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = uScale * (1.6 + ph * 7.0) / -mv.z;
-        vA = smoothstep(0.0, 0.08, ph) * (1.0 - ph) * 0.42;
+        gl_PointSize = uScale * (2.4 + ph * 10.0) / -mv.z;
+        vA = smoothstep(0.0, 0.14, ph) * pow(1.0 - ph, 1.4) * 0.24;
+        vS = 0.5 + 0.5 * fract(aSeed.x * 17.0 + aSeed.y * 31.0);
       }`,
     fragmentShader: `
-      uniform vec3 uColor; varying float vA;
-      void main() { vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; float a = (1.0 - r); if (a <= 0.0) discard; gl_FragColor = vec4(uColor, a * a * vA); }`,
+      uniform vec3 uColor; varying float vA; varying float vS;
+      void main() {
+        vec2 d = gl_PointCoord - 0.5; float r = dot(d, d) * 4.0; float a = 1.0 - r; if (a <= 0.0) discard;
+        float shade = mix(0.74, 1.04, smoothstep(0.9, 0.1, gl_PointCoord.y)) * mix(0.92, 1.0, vS); // lit from above, grey underneath
+        gl_FragColor = vec4(uColor * shade, a * a * a * vA);
+      }`,
   });
 }
 function plumePoints(mat, sources, perSource, r) {
@@ -633,7 +640,7 @@ export async function create(ctx) {
     for (let k = 0; k < 18; k++) railParts.push(new THREE.BoxGeometry(0.5, 0.04, 0.04).translate(X0 - CW / 2 - 0.3, 0.4 + k * 0.45, -55)); // ladder rungs
     railParts.push(new THREE.BoxGeometry(0.04, 8.3, 0.04).translate(X0 - CW / 2 - 0.3, 4.2, -55.25), new THREE.BoxGeometry(0.04, 8.3, 0.04).translate(X0 - CW / 2 - 0.3, 4.2, -54.75));
     L.add(new THREE.Mesh(mergeGeometries(railParts), railM));
-    L.add(plumes.cells = plumePoints(plumeMaterial(uTime), plumeSrc, low ? 70 : 140, mulberry(77)));
+    L.add(plumes.cells = plumePoints(plumeMaterial(uTime, 0xe6e8ea, 20, 1.15), plumeSrc, low ? 110 : 220, mulberry(77)));
     // the grid: a power station's natural-draft cooling tower (hyperboloid) far off, with its own plume
     const hyp = []; for (let k = 0; k <= 16; k++) { const y = k / 16 * 120, a = 26, b = 70, y0 = 85; hyp.push(new THREE.Vector2(a * Math.sqrt(1 + ((y - y0) / b) ** 2), y)); }
     const ndM = new THREE.MeshStandardMaterial({ color: 0xb9b4aa, roughness: 0.9, side: THREE.DoubleSide });

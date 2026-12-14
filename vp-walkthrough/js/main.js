@@ -5,7 +5,7 @@ import { buildStudio, bayAt, START, HALL } from './studio.js';
 import { makeKit, rng, ease } from './kit.js';
 import { createWalker } from './walk.js';
 import { createHotspots } from './hotspots.js';
-import { buildTimeline } from './film.js';
+import { buildTimeline, filmFx } from './film.js';
 import { createUI, prepareStageCtx, collectStage, preUpdate, postUpdate, setWalking } from './ui.js';
 
 export const STATION_FILES = ['lapland', 'snow-street', 'ai-crowd', 'flood', 'led-lighting', 'ai-impacts'];
@@ -80,6 +80,7 @@ async function boot() {
   if (!RENDER) { bays[0].reveal = 1; bays[0].revealTarget = 1; } // the start screen looks into stage 1 with its wall lit
   const timeline = buildTimeline(metas);
   const hotspots = createHotspots($('hotspots'), camera, {
+    filmPath: (b, lt) => { const f = filmFx.fade; const r = timeline.camAt((timeline.segments[bays.indexOf(b)]?.start ?? 0) + lt); filmFx.fade = f; return { pos: r.pos.clone(), look: r.look.clone() }; },
     onProgress: () => updatePanelScore(),
     onAnswer: (a) => { if (!ui) return; if (a.correct) ui.addScore(1); ui.toast(a.correct ? `<b>Correct · +1</b>${a.h.label}` : `<b>Not quite</b>${a.h.label}: read why in the card.`, a.correct ? 'ok' : 'no', 2400); },
   });

@@ -67,7 +67,7 @@ export const meta = {
       text: 'Classic film lamps. A tungsten lamp turns most of its power into heat, so it is hot as well as bright.' },
     { id: 'ledpanel', label: 'LED soft panel', kind: 'tech', pos: [3.1, 3.0, 0.9],
       text: 'In this model each panel is counted at 0.45 kW against 2 kW for a tungsten fresnel. Colour and brightness are set at the panel.' },
-    { id: 'generator', label: 'Stage power', kind: 'tech', pos: [10.6, 1.9, 3.2],
+    { id: 'generator', label: 'Stage power', kind: 'tech', pos: [10.6, 1.9, 3.2], filmT: [2.5, 9],
       text: 'A studio runs on house power: no generator is allowed inside a sound stage. A location shoot would park a diesel generator outside, and every litre burnt releases about 2.7 kg of CO₂ (US EPA).' },
     { id: 'battery', label: 'Battery power cart', kind: 'tech', pos: [-9.3, 1.6, 2.3],
       text: 'Stores grid electricity (125 g CO₂ per kWh on average in Great Britain in 2024, NESO) and runs the LED rig silently, with no exhaust.' },
@@ -83,10 +83,10 @@ export const meta = {
     ],
     reveal: [{ t: 0, v: 0 }, { t: 1, v: 0 }, { t: 5.5, v: 1 }],
     captions: [
-      { t: 1, d: 6, text: 'A café set with a golden-hour seafront on the wall. On location: tungsten fresnels and an HMI, on a diesel generator.' },
-      { t: 7.2, d: 5.6, text: 'Swap to LED panels on the same generator and the lighting energy falls by about 85%.' },
-      { t: 13, d: 5.8, text: 'On the stage the wall lights the set, but with its computers and cooling it draws about 47 kW.' },
-      { t: 19, d: 6.2, text: 'On Britain’s grid that day emits less than the diesel location. On a world-average grid, about three times more.' },
+      { t: 1, d: 6, text: 'A café set with a seafront on the wall. On location the same shot would be lit by tungsten and an HMI on a diesel generator.' },
+      { t: 7.2, d: 5.6, text: 'Swapping those lamps for LED panels on the same generator cuts the lighting energy by about 85%.' },
+      { t: 13, d: 5.8, text: 'On the stage the wall does much of the lighting, but with its computers and cooling it draws about 47 kW.' },
+      { t: 19, d: 6.2, text: 'On Britain’s grid that day comes out lower than the diesel location; on a world-average grid, about three times higher.' },
     ],
   },
 };

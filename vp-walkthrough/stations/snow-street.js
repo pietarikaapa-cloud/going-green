@@ -48,10 +48,10 @@ export const meta = {
     ],
     reveal: [{ t: 0, v: 0 }, { t: 2.2, v: 0 }, { t: 7.6, v: 1 }],
     captions: [
-      { t: 1, d: 5.6, text: 'A snowy street at dusk, built on a bare stage: an LED wall and a few metres of real pavement.' },
-      { t: 6.8, d: 5.6, text: 'The terrace, the parked cars and the falling snow are a real-time 3D scene, redrawn for the camera\'s position.' },
-      { t: 12.6, d: 6, text: 'Only the kerb, lamp post, bin and garden wall would be built. No road closure, no tonnes of foam snow to sweep up.' },
-      { t: 18.8, d: 5.8, text: 'The trade-off: drawing this much snow in real time needs powerful GPUs, and they use electricity.' },
+      { t: 1, d: 5.6, text: 'A snowy street at dusk, built on a bare stage from an LED wall and a few metres of real pavement.' },
+      { t: 6.8, d: 5.6, text: 'The terrace, the parked cars and the falling snow are a real-time 3D scene, redrawn as the camera moves.' },
+      { t: 12.6, d: 6, text: 'Only the kerb, a lamp post, a bin and a garden wall need building, so there is no street to close and no fake snow to clear.' },
+      { t: 18.8, d: 5.8, text: 'Drawing this much snow in real time takes powerful GPUs, and they run on electricity.' },
     ],
   },
 };

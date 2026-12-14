@@ -9,7 +9,39 @@ export const KINDS = {
   tech: { name: 'Stage technology', short: 'Stage tech', hint: 'Kit that makes VP work' },
 };
 
-export function createHotspots(layer, camera, { onProgress, onAnswer } = {}) {
+export function createHotspots(layer, camera, { onProgress, onAnswer, filmPath } = {}) {
+  // film labels appear once: each gets the first stretch of its time window in which the camera path keeps it in the
+  // picture, worked out from the path itself (a pure function of time, so parallel render workers agree)
+  const scratch = new THREE.PerspectiveCamera();
+  const windows = new Map(); // key -> Map(hotspot id -> [t0, t1] | null)
+  const pv = new THREE.Vector3();
+  function inPicture(world, cam) {
+    pv.copy(world).project(cam);
+    const dist = cam.position.distanceTo(world);
+    const sy = (1 - pv.y) / 2;
+    return pv.z < 1 && dist < 30 && sy > 0.1 && sy < 0.78 && pv.x > -0.92 && pv.x < 0.95;
+  }
+  function filmWindows() {
+    const key = `${bay.meta.id}|${camera.aspect.toFixed(3)}|${camera.fov}`;
+    if (windows.has(key)) return windows.get(key);
+    const out = new Map();
+    const dur = bay.meta.film?.duration || 26;
+    scratch.fov = camera.fov; scratch.aspect = camera.aspect; scratch.near = camera.near; scratch.far = camera.far; scratch.updateProjectionMatrix();
+    for (const it of items) {
+      const [a, b] = it.h.filmT || [dur * 0.42, dur * 0.92];
+      let run = null, best = null;
+      for (let t = a; t <= b + 1e-6; t += 0.1) {
+        const { pos, look } = filmPath(bay, t);
+        scratch.position.copy(pos); scratch.lookAt(look); scratch.updateMatrixWorld(); scratch.matrixWorldInverse.copy(scratch.matrixWorld).invert();
+        if (inPicture(it.world, scratch)) { run = run || [t, t]; run[1] = t; }
+        else if (run) { if (run[1] - run[0] >= 1.6) { best = run; break; } run = null; }
+      }
+      if (!best && run && run[1] - run[0] >= 1.6) best = run;
+      out.set(it.h.id, best ? [best[0] + 0.15, best[1] - 0.15] : null);
+    }
+    windows.set(key, out);
+    return out;
+  }
   let bay = null, items = [], mode = 'quiz', open = null, picker = null;
   const answers = {}; // stationId -> { hotspotId: { kind, correct } }
   const v = new THREE.Vector3();
@@ -154,9 +186,12 @@ export function createHotspots(layer, camera, { onProgress, onAnswer } = {}) {
       for (const it of items) {
         let show = visible;
         if (mode === 'label' && bay) {
-          const dur = bay.meta.film?.duration || 26;
-          const [a, b] = it.h.filmT || [dur * 0.42, dur * 0.92];
-          show = show && filmLocal >= a && filmLocal <= b;
+          if (filmPath) { const wdw = filmWindows().get(it.h.id); show = show && !!wdw && filmLocal >= wdw[0] && filmLocal <= wdw[1]; }
+          else {
+            const dur = bay.meta.film?.duration || 26;
+            const [a, b] = it.h.filmT || [dur * 0.42, dur * 0.92];
+            show = show && filmLocal >= a && filmLocal <= b;
+          }
         }
         v.copy(it.world).project(camera);
         const dist = camera.position.distanceTo(it.world);

@@ -30,7 +30,7 @@ function tangents(run, field) {
   return out;
 }
 
-const INTRO = 8.5, TRANSIT = 4, OUTRO = 19;
+const INTRO = 15, TRANSIT = 4, OUTRO = 19;
 
 export const filmFx = { fade: 0 };
 
@@ -44,11 +44,12 @@ export function buildTimeline(metas) {
 
   // intro: low in the lobby under the big LED sign, then rise and turn down the corridor towards stage one
   keys.push({ t: 0, pos: v3([-91.0, 1.1, 10.8]), look: v3([-86.4, 4.3, -4]) });
-  keys.push({ t: 3.4, pos: v3([-89.4, 1.8, 9.6]), look: v3([-84.0, 4.3, -4]) });
-  keys.push({ t: 6.2, pos: v3([-85.6, 3.4, 13.6]), look: v3([-66, 3.4, 6.5]) });
+  keys.push({ t: 5.6, pos: v3([-89.4, 1.8, 9.6]), look: v3([-84.0, 4.3, -4]) });
+  keys.push({ t: 10.6, pos: v3([-85.6, 3.4, 13.6]), look: v3([-66, 3.4, 6.5]) });
   keys.push({ t: INTRO, pos: v3([-80.0, 2.9, 13.2]), look: v3([-62, 2.6, 2]) });
-  captions.push({ t: 0.8, d: 4.0, text: 'Everything in this film was rendered in a 3D engine; no image or video generator made it.' });
-  captions.push({ t: 4.9, d: 4.6, text: 'The labels show what each part would be on a real virtual-production stage.' });
+  captions.push({ t: 0.8, d: 4.6, text: 'Everything in this film was rendered in a 3D engine built with Claude.' });
+  captions.push({ t: 5.6, d: 4.8, text: 'It shows what a virtual production stage can do, and where it could save energy on a shoot.' });
+  captions.push({ t: 10.6, d: 4.6, text: 'It also asks what virtual production and AI tools emit in their own right.' });
   titles.push({ t: 0.3, d: 4.4, number: 0, title: 'The Sustainable Set', subtitle: 'A walkthrough of a virtual production studio' });
   t = INTRO;
 
@@ -102,8 +103,8 @@ export function buildTimeline(metas) {
     [OUTRO, [last + 10.0, 3.2, 14.6], [last + 22, 4.2, 12.5]],
   ];
   outro.forEach(([dt, p, l]) => keys.push({ t: t + dt, pos: v3(p), look: v3(l) }));
-  captions.push({ t: t + 2.8, d: 5.6, text: 'No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.' });
-  captions.push({ t: t + 8.6, d: 5.8, text: 'But the walls, render nodes and AI models have a footprint of their own. Now put numbers on it.' });
+  captions.push({ t: t + 2.8, d: 5.6, text: 'The trip to Lapland, the snow machines, the bussed-in extras and the flooded set all drop out of the shoot.' });
+  captions.push({ t: t + 8.6, d: 5.8, text: 'But the walls, render nodes and AI models carry a footprint of their own, and the next step is to put numbers on it.' });
   titles.push({ t: t + 14.6, d: OUTRO - 14.6, number: -1, title: 'Next: calculate the footprint', subtitle: 'How much energy, water and carbon did the digital tools in this film use?' });
   const duration = t + OUTRO;
   keys.sort((a, b) => a.t - b.t);
