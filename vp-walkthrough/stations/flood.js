@@ -55,20 +55,19 @@ export const meta = {
       text: 'On a real stage, shop signs and brick textures could come from an AI image model, checked by an art director. Quick to make, but the model uses power too.' },
   ],
   film: {
-    duration: 32,
+    duration: 26,
     shots: [
       { t: 0, pos: [0.7, 2.3, 9.1], look: [0, 2.0, -8] },     // high enough to crane over the flood barrier at z 7.3
-      { t: 9, pos: [-1.4, 1.95, 5.2], look: [0.5, 2.6, -9] },
-      { t: 18, pos: [2.6, 1.55, 0.6], look: [5.6, 1.2, -8.5] },
-      { t: 32, pos: [-2.9, 2.0, -1.3], look: [2.2, 1.6, -10] },
+      { t: 7.3, pos: [-1.4, 1.95, 5.2], look: [0.5, 2.6, -9] },
+      { t: 14.6, pos: [2.6, 1.55, 0.6], look: [5.6, 1.2, -8.5] },
+      { t: 26, pos: [-2.9, 2.0, -1.3], look: [2.2, 1.6, -10] },
     ],
-    reveal: [{ t: 0, v: 0 }, { t: 1.5, v: 0 }, { t: 9, v: 0.4 }, { t: 11, v: 0.4 }, { t: 25, v: 1 }],
+    reveal: [{ t: 0, v: 0 }, { t: 1.2, v: 0 }, { t: 7.3, v: 0.4 }, { t: 8.9, v: 0.4 }, { t: 19, v: 1 }],
     captions: [
       { t: 1.2, d: 5.6, text: 'A town flooding in a storm. Traditionally this means a water tank or a real street under water.' },
-      { t: 7.2, d: 5.4, text: 'Here the high street, the bridge and the storm sky are a real-time scene on the LED wall.' },
-      { t: 13, d: 5.6, text: 'The water around the bus stop and post box is digital too, matched to the wall. The props stay dry.' },
-      { t: 19, d: 5.8, text: 'No tank to fill, heat and pump out, no set to dry out, and far less risk for the crew.' },
-      { t: 25.4, d: 6, text: 'The cost moves elsewhere: realistic water simulation takes many hours of GPU and render-farm time.' },
+      { t: 7, d: 6, text: 'Here the street, the bridge, the storm and even the water at the bus stop are digital. The props stay dry.' },
+      { t: 13.2, d: 5.8, text: 'No tank to fill, heat and pump out, no set to dry out, and far less risk for the crew.' },
+      { t: 19.2, d: 6, text: 'The cost moves elsewhere: realistic water simulation takes many hours of GPU and render-farm time.' },
     ],
   },
 };
@@ -97,7 +96,7 @@ function planarUV(g, tile) {
 }
 
 // deterministic lightning: returns { f, az } for a time and storm amount
-const FILM_STRIKES = [9.4, 15.8, 21.6, 28.3];
+const FILM_STRIKES = [7.6, 12.8, 17.6, 23.0];
 function lightning(t, storm, film, local) {
   let f = 0, az = 0;
   const strike = (dt, a) => {

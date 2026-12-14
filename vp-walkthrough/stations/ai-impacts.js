@@ -59,10 +59,10 @@ export function ledger(values, studioId, dcId) {
 const fmt = (x) => (x >= 100 ? Math.round(x).toLocaleString('en-GB') : x >= 10 ? x.toFixed(0) : x >= 1 ? x.toFixed(1) : x >= 0.1 ? x.toFixed(2) : x.toFixed(3));
 
 // in-film ledger: the default production, with the data-centre grid stepping through locations at one beat
-const FILM_GRID_STEPS = [[0, 'ireland'], [39.6, 'norway'], [41.2, 'uk'], [42.6, 'ireland'], [44.0, 'coal']];
+const FILM_GRID_STEPS = [[0, 'ireland'], [24.8, 'norway'], [26.4, 'uk'], [27.8, 'ireland'], [29.2, 'coal']];
 // locations on the wall over the film segment (seconds from the segment start)
 const LOCS = ['backdrop', 'hall', 'plant', 'globe'];
-const FILM_LOC = [[0, 0], [11.5, 1], [25.5, 2], [45.0, 3]];
+const FILM_LOC = [[0, 0], [6.5, 1], [15.1, 2], [30.4, 3]];
 
 export const meta = {
   id: 'ai-impacts', number: 6,
@@ -95,50 +95,47 @@ export const meta = {
   ],
   walkLimitZ: -2,
   hotspots: [
-    { id: 'led-wall', label: 'LED volume', kind: 'tech', pos: [0, 6.3, -9.4], filmT: [2, 9],
+    { id: 'led-wall', label: 'LED volume', kind: 'tech', pos: [0, 6.3, -9.4], filmT: [1.1, 5.1],
       text: 'The wall, its processors and the render computers at the brain bar run all shoot day. Ask the stage for its metered use; the ledger lets you try different figures.' },
-    { id: 'ai-backdrop', label: 'Generated desert backdrop', kind: 'ai', pos: [-4.5, 2.6, -9.6], filmT: [7, 11.2],
+    { id: 'ai-backdrop', label: 'Generated desert backdrop', kind: 'ai', pos: [-4.5, 2.6, -9.6], filmT: [4.0, 6.3],
       text: 'On a real stage a plate like this could come from an image model. On average a generated image takes about 3 Wh in a data centre (Luccioni et al. 2024), so hundreds of variations add up.' },
-    { id: 'server-aisle', label: 'Hyperscale data hall', kind: 'virtual', pos: [2.4, 2.4, -9.9], filmT: [13, 22],
+    { id: 'server-aisle', label: 'Hyperscale data hall', kind: 'virtual', pos: [2.4, 2.4, -9.9], filmT: [7.2, 12.6],
       text: 'Only on the wall: an aisle between rows of GPU servers. This is where the electricity for generated images, video and chatbot answers is used.' },
-    { id: 'ledger', label: 'Footprint ledger display', kind: 'physical', pos: [6.3, 2.1, 0.6], filmT: [22.5, 28],
+    { id: 'ledger', label: 'Footprint ledger display', kind: 'physical', pos: [6.3, 2.1, 0.6], filmT: [12.4, 15.0],
       text: 'A real screen on the stage floor. It totals the production\'s digital tools in kWh and kgCO₂e, for the grid you choose.' },
-    { id: 'cooling', label: 'Cooling towers and substation', kind: 'virtual', pos: [5.5, 3.2, -9.6], filmT: [29, 38],
+    { id: 'cooling', label: 'Cooling towers and substation', kind: 'virtual', pos: [5.5, 3.2, -9.6], filmT: [18.6, 24.6],
       text: 'Only on the wall. Evaporative cooling towers reject the servers\' heat by evaporating water; the substation feeds the site from the grid.' },
-    { id: 'render-nodes', label: 'On-set render nodes', kind: 'tech', pos: [-9.1, 1.9, 0.4], filmT: [51.5, 56.5],
+    { id: 'render-nodes', label: 'On-set render nodes', kind: 'tech', pos: [-9.1, 1.9, 0.4], filmT: [37.1, 42.0],
       text: 'Real GPU servers that draw the wall in real time. Their chips carry embodied carbon from mining, fabs and shipping before they are switched on.' },
-    { id: 'drives', label: 'Shuttle drives', kind: 'physical', pos: [-4.7, 0.75, 1.1], filmT: [52, 57],
+    { id: 'drives', label: 'Shuttle drives', kind: 'physical', pos: [-4.7, 0.75, 1.1], filmT: [37.6, 42.5],
       text: 'Hard drives carrying the day\'s footage. Every copy kept in the cloud is stored, replicated and cooled for as long as it is kept.' },
   ],
   film: {
-    duration: 62,
+    duration: 49,
     shots: [
       { t: 0, pos: [0, 1.75, 8.6], look: [0, 2.6, -8] },
-      { t: 6, pos: [-1.0, 1.7, 6.6], look: [-0.7, 2.8, -9] },
-      { t: 12, pos: [0.1, 1.66, 3.9], look: [0.05, 2.2, -10] },
-      { t: 18.5, pos: [0.0, 1.6, 0.9], look: [0, 2.0, -10] },
-      { t: 24, pos: [2.0, 1.7, 3.8], look: [6.2, 1.85, 0.6] },
-      { t: 28.5, pos: [1.4, 1.8, 4.6], look: [3.5, 2.6, -6] },
-      { t: 33, pos: [0.6, 1.85, 4.2], look: [1.5, 3.4, -10] },
-      { t: 39, pos: [-2.2, 1.75, 3.2], look: [-3.0, 3.1, -10] },
-      { t: 45, pos: [-0.6, 1.75, 4.4], look: [-0.5, 3.6, -10] },
-      { t: 50.5, pos: [-2.6, 1.7, 3.6], look: [-6.5, 2.2, -4] },
-      { t: 55, pos: [-4.4, 1.65, 3.6], look: [-8.6, 1.35, -0.4] },
-      { t: 62, pos: [-0.4, 1.95, 6.4], look: [0, 3.4, -10] },
+      { t: 3.4, pos: [-1.0, 1.7, 6.6], look: [-0.7, 2.8, -9] },
+      { t: 6.8, pos: [0.1, 1.66, 3.9], look: [0.05, 2.2, -10] },
+      { t: 10.3, pos: [0.0, 1.6, 0.9], look: [0, 2.0, -10] },
+      { t: 13.6, pos: [2.0, 1.7, 3.8], look: [6.2, 1.85, 0.6] },
+      { t: 18.1, pos: [1.4, 1.8, 4.6], look: [3.5, 2.6, -6] },
+      { t: 21, pos: [0.6, 1.85, 4.2], look: [1.5, 3.4, -10] },
+      { t: 24.5, pos: [-2.2, 1.75, 3.2], look: [-3.0, 3.1, -10] },
+      { t: 30.4, pos: [-0.6, 1.75, 4.4], look: [-0.5, 3.6, -10] },
+      { t: 36.1, pos: [-2.6, 1.7, 3.6], look: [-6.5, 2.2, -4] },
+      { t: 40.7, pos: [-4.4, 1.65, 3.6], look: [-8.6, 1.35, -0.4] },
+      { t: 49, pos: [-0.4, 1.95, 6.4], look: [0, 3.4, -10] },
     ],
-    reveal: [{ t: 0, v: 0 }, { t: 1.2, v: 0 }, { t: 5.6, v: 1 }],
+    reveal: [{ t: 0, v: 0 }, { t: 1, v: 0 }, { t: 5, v: 1 }],
     captions: [
-      { t: 1.0, d: 5.2, text: 'Stage six follows the power. Every image on these walls was computed on a machine somewhere.' },
-      { t: 6.4, d: 5.0, text: 'On a real stage this desert might come from an AI image model. Follow the electricity it would use.' },
-      { t: 12.0, d: 5.6, text: 'Into a data centre. In 2025 data centres used about 485 TWh of electricity, 17% more than the year before (IEA).' },
-      { t: 17.8, d: 5.2, text: 'The IEA projects that this will roughly double, to about 950 TWh by 2030.' },
-      { t: 23.2, d: 5.8, text: 'Per task: a chatbot answer about 0.24–0.3 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.' },
-      { t: 29.2, d: 5.2, text: 'Servers turn all of that into heat. Cooling towers often remove it by evaporating fresh water.' },
-      { t: 34.6, d: 5.0, text: 'Training GPT-3 is estimated to have evaporated about 700,000 litres on site (Li et al., 2023).' },
-      { t: 39.8, d: 5.0, text: 'Same job, different grid: on Poland\'s coal-heavy power it emits about 20 times more CO₂ than in Norway.' },
-      { t: 45.2, d: 5.6, text: 'Where it lands: data centres used 23% of Ireland\'s metered electricity in 2025, and about a quarter of Virginia\'s in 2023.' },
-      { t: 51.0, d: 5.4, text: 'Electronics need mined cobalt, copper and gallium. In 2022 the world produced 62 million tonnes of e-waste.' },
-      { t: 56.6, d: 5.6, text: 'The footprint does not vanish. It is displaced: to grids, water, mines and e-waste sites far from the set.' },
+      { t: 1, d: 5.6, text: 'Stage six follows the power. This desert might come from an AI image model, computed on a machine somewhere.' },
+      { t: 6.8, d: 5.8, text: 'Into a data centre. Data centres used about 485 TWh in 2025, and the IEA expects about 950 TWh by 2030.' },
+      { t: 12.8, d: 5.8, text: 'Per task: a chatbot answer about 0.24–0.3 Wh, an image about 3 Wh, five seconds of AI video about 1 kWh.' },
+      { t: 18.8, d: 6, text: 'Servers turn it all into heat, often removed by evaporating water: an estimated 700,000 litres on site to train GPT-3.' },
+      { t: 25, d: 5.4, text: 'Same job, different grid: on Poland\'s coal-heavy power it emits about 20 times more CO₂ than in Norway.' },
+      { t: 30.6, d: 5.8, text: 'Where it lands: data centres used 23% of Ireland\'s metered electricity in 2025, and about a quarter of Virginia\'s in 2023.' },
+      { t: 36.6, d: 5.6, text: 'Electronics need mined cobalt, copper and gallium. In 2022 the world produced 62 million tonnes of e-waste.' },
+      { t: 42.4, d: 5.8, text: 'The footprint does not vanish. It is displaced: to grids, water, mines and e-waste sites far from the set.' },
     ],
   },
 };
@@ -912,10 +909,10 @@ export async function create(ctx) {
       vol.update(state);
       // gentle motion in each place: a slow dolly down the aisle, drifting plumes, a turning globe
       const t = state.time;
-      locs[1].position.z = state.mode === 'film' ? -3.2 + smooth(11.5, 26, state.localTime) * 3.0 : -1.6 + Math.sin(t * 0.05) * 1.2; // a slow dolly down the aisle
+      locs[1].position.z = state.mode === 'film' ? -3.2 + smooth(6.5, 15.1, state.localTime) * 3.0 : -1.6 + Math.sin(t * 0.05) * 1.2; // a slow dolly down the aisle
       locs[2].position.x = Math.sin(t * 0.03) * 3;
       if (state.mode === 'film') {
-        const u = smooth(45, 62, state.localTime);
+        const u = smooth(30.4, 49, state.localTime);
         globe.rotation.set(0.28, -Math.PI / 2 + THREE.MathUtils.degToRad(70 - 105 * u), 0);
       } else globe.rotation.set(0.28, -Math.PI / 2 + THREE.MathUtils.degToRad(40 * Math.sin(t * 0.06) + 10), 0);
       void camLocal;

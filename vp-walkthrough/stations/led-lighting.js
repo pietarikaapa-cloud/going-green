@@ -73,21 +73,20 @@ export const meta = {
       text: 'Stores grid electricity (125 g CO₂ per kWh on average in Great Britain in 2024, NESO) and runs the LED rig silently, with no exhaust.' },
   ],
   film: {
-    duration: 32,
+    duration: 26,
     shots: [
       { t: 0, pos: [0, 1.7, 8.5], look: [0, 2.2, -8] },
-      { t: 7.5, pos: [1.6, 1.75, 6.2], look: [8.5, 2.1, -0.5] },
-      { t: 16, pos: [-2.9, 1.75, 3.9], look: [-6.3, 1.9, 0.0] },
-      { t: 24.5, pos: [1.9, 1.5, 0.3], look: [0.0, 1.25, -4.5] },
-      { t: 32, pos: [0.9, 1.3, -1.0], look: [-0.3, 1.3, -5.0] },
+      { t: 6.1, pos: [1.6, 1.75, 6.2], look: [8.5, 2.1, -0.5] },
+      { t: 13, pos: [-2.9, 1.75, 3.9], look: [-6.3, 1.9, 0.0] },
+      { t: 19.9, pos: [1.9, 1.5, 0.3], look: [0.0, 1.25, -4.5] },
+      { t: 26, pos: [0.9, 1.3, -1.0], look: [-0.3, 1.3, -5.0] },
     ],
-    reveal: [{ t: 0, v: 0 }, { t: 1.5, v: 0 }, { t: 7, v: 1 }],
+    reveal: [{ t: 0, v: 0 }, { t: 1, v: 0 }, { t: 5.5, v: 1 }],
     captions: [
-      { t: 1, d: 5.6, text: 'A café window set. Through the glass, a golden-hour seafront appears on the LED wall.' },
-      { t: 7, d: 6, text: 'For comparison, the same scene shot on location: tungsten fresnels and an HMI, on a diesel generator outside.' },
-      { t: 13.4, d: 6, text: 'Swap to LED panels on the same generator and the lighting energy falls by about 85%.' },
-      { t: 19.8, d: 5.6, text: 'On the stage the wall lights the set, but with its computers and cooling it draws about 47 kW.' },
-      { t: 25.8, d: 5.8, text: 'On Britain’s grid that day emits less than the diesel location. On a world-average grid, about three times more.' },
+      { t: 1, d: 6, text: 'A café set with a golden-hour seafront on the wall. On location: tungsten fresnels and an HMI, on a diesel generator.' },
+      { t: 7.2, d: 5.6, text: 'Swap to LED panels on the same generator and the lighting energy falls by about 85%.' },
+      { t: 13, d: 5.8, text: 'On the stage the wall lights the set, but with its computers and cooling it draws about 47 kW.' },
+      { t: 19, d: 6.2, text: 'On Britain’s grid that day emits less than the diesel location. On a world-average grid, about three times more.' },
     ],
   },
 };
@@ -756,9 +755,9 @@ export async function create(ctx) {
       let rigMix, run, batOn, gridOn, vals, rigKey, srcKey;
       if (mode === 'film') {
         const lt = state.localTime;
-        rigMix = kit.smooth(13.6, 15.6, lt);
-        const m1 = kit.ease(kit.clamp01((lt - 14.0) / 3.0)), m2 = kit.ease(kit.clamp01((lt - 20.2) / 3.0)), m3 = kit.ease(kit.clamp01((lt - 26.2) / 3.0));
-        run = 0; batOn = 0; gridOn = kit.smooth(20, 21, lt);
+        rigMix = kit.smooth(7.4, 9.4, lt);
+        const m1 = kit.ease(kit.clamp01((lt - 7.8) / 3.0)), m2 = kit.ease(kit.clamp01((lt - 13.4) / 3.0)), m3 = kit.ease(kit.clamp01((lt - 19.4) / 3.0));
+        run = 0; batOn = 0; gridOn = kit.smooth(13.2, 14.2, lt);
         vals = lerpVals(lerpVals(lerpVals(tgtVals('conv', 'diesel', 10), tgtVals('led', 'diesel', 10), m1), tgtVals('stage', 'grid', 10), m2), tgtVals('stage', 'world', 10), m3);
         rigKey = m2 > 0.5 ? 'stage' : m1 > 0.5 ? 'led' : 'conv'; srcKey = m3 > 0.5 ? 'world' : m2 > 0.5 ? 'grid' : 'diesel';
         vals.hours = 10;

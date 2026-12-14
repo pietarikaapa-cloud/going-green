@@ -30,7 +30,7 @@ function tangents(run, field) {
   return out;
 }
 
-const INTRO = 8.5, TRANSIT = 5, OUTRO = 24;
+const INTRO = 8.5, TRANSIT = 4, OUTRO = 19;
 
 export const filmFx = { fade: 0 };
 
@@ -94,17 +94,17 @@ export function buildTimeline(metas) {
   // volume, then drift along the corridor and turn to the exit and the next task. Look targets step round the turn.
   const last = bayX(metas.length - 1);
   const outro = [
-    [3.2, [last + 0.6, 2.4, 10.6], [last - 0.5, 2.8, -6]],
-    [9.0, [last + 1.5, 6.4, 14.6], [last - 0.5, 1.6, -4]],
-    [14.0, [last + 6.5, 6.8, 15.2], [last - 2.0, 1.8, -3]],
-    [17.4, [last + 8.0, 5.0, 14.4], [last + 10, 3.0, -6]],
-    [20.4, [last + 8.0, 3.6, 13.4], [last + 24, 3.8, 6]],
+    [2.8, [last + 0.6, 2.4, 10.6], [last - 0.5, 2.8, -6]],
+    [7.4, [last + 1.5, 6.4, 14.6], [last - 0.5, 1.6, -4]],
+    [11.4, [last + 6.5, 6.8, 15.2], [last - 2.0, 1.8, -3]],
+    [14.0, [last + 8.0, 5.0, 14.4], [last + 10, 3.0, -6]],
+    [16.4, [last + 8.0, 3.6, 13.4], [last + 24, 3.8, 6]],
     [OUTRO, [last + 10.0, 3.2, 14.6], [last + 22, 4.2, 12.5]],
   ];
   outro.forEach(([dt, p, l]) => keys.push({ t: t + dt, pos: v3(p), look: v3(l) }));
-  captions.push({ t: t + 3.4, d: 6.0, text: 'No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.' });
-  captions.push({ t: t + 9.8, d: 6.4, text: 'But the walls, render nodes and AI models have a footprint of their own. Now put numbers on it.' });
-  titles.push({ t: t + 16.8, d: OUTRO - 16.8, number: -1, title: 'Next: calculate the footprint', subtitle: 'How much energy, water and carbon did the digital tools in this film use?' });
+  captions.push({ t: t + 2.8, d: 5.6, text: 'No flights to Lapland, no snow machines on a city street, no extras bussed in, no flooded set to dry out.' });
+  captions.push({ t: t + 8.6, d: 5.8, text: 'But the walls, render nodes and AI models have a footprint of their own. Now put numbers on it.' });
+  titles.push({ t: t + 14.6, d: OUTRO - 14.6, number: -1, title: 'Next: calculate the footprint', subtitle: 'How much energy, water and carbon did the digital tools in this film use?' });
   const duration = t + OUTRO;
   keys.sort((a, b) => a.t - b.t);
   // shots: runs of keys between cuts; the spline never interpolates across a cut
