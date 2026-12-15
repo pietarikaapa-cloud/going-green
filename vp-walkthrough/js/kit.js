@@ -158,7 +158,7 @@ const ledFrag = /* glsl */`
     // module seams: obvious when the wall is dark or you stand close, nearly invisible from the camera position
     float seamVis = mix(mix(0.55, 0.3, isCeil), mix(0.9, 0.985, smoothstep(2.0, 9.0, dist)), on);
     col *= mix(seamVis, 1.0, seam);
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, 0.0); // alpha 0 marks emissive LED pixels: the AO pass (js/engine.js) leaves them unshaded
   }`;
 
 function arcWallGeometry(radius, arcDeg, height, segX = 96, segY = 8) {
@@ -418,6 +418,150 @@ export function label(text, { size = 0.5, color = '#f2f2ee', bg = 'rgba(12,14,16
   return s;
 }
 
+// ---------- wet-ground planar reflection ----------
+// Renders `world` once per frame from the camera mirrored in the plane y = planeY (world coordinates) into a small
+// render target, and patches MeshStandardMaterials to add that reflection, streaked and broken up by their normal
+// map, weighted by Fresnel and by how smooth (wet) each texel is. Deterministic: it depends only on this frame.
+export function planarReflection(renderer, world, { planeY = 0, width = 480, height = 270 } = {}) {
+  const rt = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType });
+  const vcam = new THREE.PerspectiveCamera();
+  const textureMatrix = new THREE.Matrix4();
+  const uniforms = { tRefl: { value: rt.texture }, uReflMat: { value: textureMatrix }, uReflOn: { value: 0 } };
+  const camPos = new THREE.Vector3(), look = new THREE.Vector3(), rot = new THREE.Matrix4();
+  const plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4();
+  const N = new THREE.Vector3(0, 1, 0), P0 = new THREE.Vector3(0, planeY, 0);
+  const hidden = [];
+  const api = {
+    texture: rt.texture, uniforms,
+    hide(...objs) { hidden.push(...objs); return api; },
+    // render the reflection for this frame's camera; strength 0 skips the render
+    update(camera, strength = 1) {
+      uniforms.uReflOn.value = strength;
+      if (strength <= 0.001) return;
+      camera.updateMatrixWorld();
+      camPos.setFromMatrixPosition(camera.matrixWorld);
+      if (camPos.y <= planeY + 0.01) { uniforms.uReflOn.value = 0; return; }
+      rot.extractRotation(camera.matrixWorld);
+      look.set(0, 0, -1).applyMatrix4(rot).add(camPos);
+      vcam.position.set(camPos.x, 2 * planeY - camPos.y, camPos.z);
+      look.y = 2 * planeY - look.y;
+      vcam.up.set(0, 1, 0).applyMatrix4(rot).reflect(N);
+      vcam.lookAt(look);
+      vcam.far = camera.far; vcam.near = camera.near;
+      vcam.updateMatrixWorld();
+      vcam.projectionMatrix.copy(camera.projectionMatrix);
+      textureMatrix.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+      textureMatrix.multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+      // oblique near plane: clip everything below the reflecting plane
+      plane.setFromNormalAndCoplanarPoint(N, P0).applyMatrix4(vcam.matrixWorldInverse);
+      clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+      const e = vcam.projectionMatrix.elements;
+      q.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]);
+      clip.multiplyScalar(2 / clip.dot(q));
+      e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1 - 0.003; e[14] = clip.w;
+      const vis = hidden.map((o) => o.visible); hidden.forEach((o) => { o.visible = false; });
+      const prev = renderer.getRenderTarget(), sh = renderer.shadowMap.autoUpdate;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.setRenderTarget(rt); renderer.clear(); renderer.render(world, vcam);
+      renderer.setRenderTarget(prev); renderer.shadowMap.autoUpdate = sh;
+      hidden.forEach((o, i) => { o.visible = vis[i]; });
+    },
+    // add the reflection to a standard material. strength: overall mirror amount; rough0/rough1: roughness range
+    // from fully wet (mirror) to dry (no reflection); streak: vertical blur length in texture units
+    patch(material, { strength = 1, rough0 = 0.25, rough1 = 0.75, streak = 0.05, distort = 0.04, tint = 0xffffff } = {}) {
+      const u = Object.assign({}, uniforms, { uReflK: { value: strength }, uRough: { value: new THREE.Vector2(rough0, rough1) },
+        uStreak: { value: streak }, uDistort: { value: distort }, uReflTint: { value: new THREE.Color(tint) } });
+      material.userData.reflUniforms = u;
+      const prevCompile = material.onBeforeCompile;
+      material.onBeforeCompile = (sh, r) => {
+        if (prevCompile) prevCompile(sh, r);
+        Object.assign(sh.uniforms, u);
+        sh.vertexShader = sh.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform mat4 uReflMat; varying vec4 vReflUv;')
+          .replace('#include <project_vertex>', '#include <project_vertex>\n vReflUv = uReflMat * modelMatrix * vec4(transformed, 1.0);');
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>', `#include <common>
+            uniform sampler2D tRefl; uniform float uReflOn, uReflK, uStreak, uDistort; uniform vec2 uRough; uniform vec3 uReflTint; varying vec4 vReflUv;`)
+          .replace('#include <opaque_fragment>', `{
+            float wet = (1.0 - smoothstep(uRough.x, uRough.y, roughnessFactor)) * uReflOn * uReflK;
+            if (wet > 0.001) {
+              vec2 ruv = vReflUv.xy / vReflUv.w;
+              ruv += (normal.xy - nonPerturbedNormal.xy) * uDistort;
+              vec3 rc = vec3(0.0); float wsum = 0.0;
+              for (int i = 0; i < 6; i++) {
+                float k = float(i) / 5.0;
+                float w = 1.0 - 0.75 * k;
+                rc += texture2D(tRefl, ruv + vec2(0.0, (k - 0.2) * uStreak * (0.4 + roughnessFactor))).rgb * w; wsum += w;
+              }
+              rc /= wsum;
+              float nv = clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
+              float fr = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
+              fr = mix(fr, 1.0, 0.12);
+              outgoingLight = outgoingLight * (1.0 - 0.35 * wet) + rc * uReflTint * fr * wet;
+            }
+          }
+          #include <opaque_fragment>`);
+      };
+      const key = material.customProgramCacheKey ? material.customProgramCacheKey.bind(material) : () => '';
+      material.customProgramCacheKey = () => key() + '|wetrefl';
+      material.needsUpdate = true;
+      return material;
+    },
+  };
+  return api;
+}
+
+// ---------- weathering: world-space colour variation, ground grime and rain streaks ----------
+// Breaks up tiling and the clean "CG" look of large surfaces. All terms are functions of world position (no time),
+// so they are stable from frame to frame. opts: vary (albedo variation), scale (metres per noise cell),
+// grime (darkening near the ground: amount, up to grimeH metres above grimeY), streaks (vertical run-off marks
+// hanging from streakTop), roughVary (roughness variation).
+const WEATHER_GLSL = `
+  float wxH(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+  float wxN(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(mix(wxH(i), wxH(i + vec3(1,0,0)), f.x), mix(wxH(i + vec3(0,1,0)), wxH(i + vec3(1,1,0)), f.x), f.y),
+               mix(mix(wxH(i + vec3(0,0,1)), wxH(i + vec3(1,0,1)), f.x), mix(wxH(i + vec3(0,1,1)), wxH(i + vec3(1,1,1)), f.x), f.y), f.z); }
+  float wxF(vec3 x){ return 0.55 * wxN(x) + 0.3 * wxN(x * 2.13 + 7.1) + 0.15 * wxN(x * 4.7 + 3.3); }`;
+export function weather(material, { vary = 0.12, scale = 6, grime = 0, grimeY = 0, grimeH = 2, grimeColor = 0x5a4e40, streaks = 0, streakTop = 10, roughVary = 0.2 } = {}) {
+  const u = { uWxVary: { value: vary }, uWxScale: { value: scale }, uWxGrime: { value: new THREE.Vector3(grime, grimeY, grimeH) }, uWxGrimeCol: { value: new THREE.Color(grimeColor) },
+    uWxStreak: { value: new THREE.Vector2(streaks, streakTop) }, uWxRough: { value: roughVary } };
+  const prev = material.onBeforeCompile;
+  material.onBeforeCompile = (sh, r) => {
+    if (prev) prev(sh, r);
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWxP;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        { vec4 wxp = vec4(transformed, 1.0);
+          #ifdef USE_INSTANCING
+            wxp = instanceMatrix * wxp;
+          #endif
+          vWxP = (modelMatrix * wxp).xyz; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vWxP; uniform float uWxVary, uWxScale, uWxRough; uniform vec3 uWxGrime, uWxGrimeCol; uniform vec2 uWxStreak;
+        ${WEATHER_GLSL}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float wxv = wxF(vWxP / uWxScale);
+        diffuseColor.rgb *= 1.0 + uWxVary * (wxv - 0.5) * 2.0;
+        if (uWxGrime.x > 0.0) {
+          float gh = 1.0 - smoothstep(0.0, uWxGrime.z, vWxP.y - uWxGrime.y + (wxN(vWxP * 1.7) - 0.5) * uWxGrime.z * 0.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * uWxGrimeCol * 1.6, clamp(gh * uWxGrime.x, 0.0, 1.0));
+        }
+        if (uWxStreak.x > 0.0) {
+          float sn = wxN(vec3((vWxP.x + vWxP.z) * 1.3, vWxP.y * 0.07, 0.5)) * wxN(vec3((vWxP.x - vWxP.z) * 0.37, vWxP.y * 0.04, 3.1));
+          float sh2 = smoothstep(0.2, 0.55, sn) * smoothstep(-8.0, 0.0, vWxP.y - uWxStreak.y) * (1.0 - smoothstep(-0.2, 0.3, vWxP.y - uWxStreak.y));
+          diffuseColor.rgb *= 1.0 - uWxStreak.x * sh2;
+        }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor * (1.0 + uWxRough * (wxv - 0.5) * 2.0), 0.02, 1.0);`);
+  };
+  const key = material.customProgramCacheKey ? material.customProgramCacheKey.bind(material) : () => '';
+  material.customProgramCacheKey = () => key() + '|weather';
+  material.needsUpdate = true;
+  return material;
+}
+
 export function makeKit(ctx) {
   return {
     makeLEDVolume: (opts) => makeLEDVolume(ctx, opts),
@@ -426,5 +570,7 @@ export function makeKit(ctx) {
     // people (async): realistic rigged humans and an impostor crowd, see js/people.js
     person, people, peopleModels: PEOPLE_MODELS,
     makeCrowd: (opts) => makeCrowd(ctx.renderer, opts),
+    planarReflection: (world, opts) => planarReflection(ctx.renderer, world, opts),
+    weather,
   };
 }

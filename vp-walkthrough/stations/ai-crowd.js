@@ -340,14 +340,19 @@ export async function create(ctx) {
   const asphalt = asphaltTextures(kit, 501);
   const roadMat = new THREE.MeshStandardMaterial({ map: asD || asphalt.map, normalMap: asN, roughnessMap: asphalt.rough, roughness: 0.42, metalness: 0.1, color: asD ? 0x5e5a56 : 0x7a7470, envMapIntensity: 1.6 });
   const roadGeo = new THREE.PlaneGeometry(14, 220, 1, 1); roadGeo.rotateX(-Math.PI / 2); roadGeo.translate(0, 0, -100);
-  W.add(new THREE.Mesh(uvFromXZ(roadGeo, 12), roadMat));
+  const roadMesh = new THREE.Mesh(uvFromXZ(roadGeo, 12), roadMat); W.add(roadMesh);
+  // wet-road mirror: the street, its signs and people reflected in the asphalt (one small extra render per frame)
+  const wetRefl = kit.planarReflection(W, { planeY: ctx.origin.y, width: 480, height: 270 });
+  wetRefl.patch(roadMat, { strength: 1.1, rough0: 0.12, rough1: 0.7, streak: 0.07, distort: 0.05 });
   const pave = pavingTexture(kit, 77);
   const paveMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.5, roughnessMap: kit.noiseTexture(256, 5), color: 0x8a8478, envMapIntensity: 1.2 });
   const conN2 = conN && conN.clone(); if (conN2) { conN2.repeat.set(2, 2); conN2.needsUpdate = true; paveMat.normalMap = conN2; }
   const FRONT = 9.6; // shop fronts: pavements run from the kerb at 6 m to here
   const swGeos = [];
   for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(FRONT - 6 + 0.4, 0.12, 220); g.translate(s * (6 + (FRONT - 6 + 0.4) / 2), 0.06, -100); swGeos.push(uvFromXZ(g, 6)); }
-  W.add(new THREE.Mesh(mergeGeometries(swGeos), paveMat));
+  const paveMesh = new THREE.Mesh(mergeGeometries(swGeos), paveMat); W.add(paveMesh);
+  wetRefl.patch(paveMat, { strength: 0.6, rough0: 0.15, rough1: 0.5, streak: 0.05, distort: 0.06 });
+  wetRefl.hide(roadMesh, paveMesh);
 
   // ---------- buildings: one merged geometry, five to nine floors, closed off by a block at the far end ----------
   const fac = facadeTextures(kit, 9090);
@@ -604,6 +609,7 @@ export async function create(ctx) {
   const rainMat = new THREE.ShaderMaterial({ vertexShader: rainVert, fragmentShader: rainFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uTop: { value: 16 }, uNear: { value: 12 }, uFar: { value: 50 }, uWind: { value: new THREE.Vector2(0.6, 0.3) }, uColor: { value: new THREE.Color(0.55, 0.58, 0.68) }, uAlpha: { value: 0.1 } } });
   const rain = new THREE.LineSegments(rainG, rainMat); rain.frustumCulled = false; rain.renderOrder = 5; W.add(rain);
+  wetRefl.hide(rain, smog);
 
   // ---------- the crowd: people walking the pavements, some under umbrellas ----------
   const MAXN = HIGH ? 300 : 160;
@@ -687,6 +693,7 @@ export async function create(ctx) {
   const patchG = new THREE.ShapeGeometry(arcPatchShape(-10.6, 10.6, 1.3, 0.5, rp), 1);
   patchG.rotateX(-Math.PI / 2); patchG.translate(0, 0.006, 0);
   const patch = new THREE.Mesh(uvFromXZ(patchG, 12), physAsphalt); patch.receiveShadow = true; group.add(patch);
+  wetRefl.patch(physAsphalt, { strength: 1.0, rough0: 0.12, rough1: 0.7, streak: 0.07, distort: 0.05 }); // the wet stage floor mirrors the street on the wall
   const physPave = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.55, roughnessMap: kit.noiseTexture(256, 5), color: 0x8c8476, envMap: W.environment || null, envMapIntensity: 0.4 });
   for (const s of [-1, 1]) {
     const shp = s > 0 ? arcPatchShape(6.0, 11, 2.7, 0, rp) : arcPatchShape(-11, -6.0, 2.7, 0, rp);
@@ -866,7 +873,7 @@ export async function create(ctx) {
       drawScreen(Math.min(1, rv), seed, count);
       for (const [m, base] of physEnv) m.envMapIntensity = base * rv;
 
-      if (vol.reveal <= 0.001 && !state.active) return;
+      if (vol.reveal <= 0.001 && !state.active) { wetRefl.update(state.camera, 0); return; }
       uTime.value = t;
       skyMat.uniforms.uTime.value = T;
       steam.update(T); litter.update(T); potSteam.update(T);
@@ -887,6 +894,7 @@ export async function create(ctx) {
         smogA.array[i * 3] = x; smogA.array[i * 3 + 1] = smogBase[o + 1] + Math.sin(T * 0.07 + smogBase[o + 3]) * 0.4; smogA.array[i * 3 + 2] = smogBase[o + 2];
       }
       smogA.needsUpdate = true;
+      wetRefl.update(state.camera, vol.reveal);
     },
     dispose() {},
   };

@@ -1,6 +1,6 @@
 // The studio hall: lobby, corridor and five bay shells.
 import * as THREE from 'three';
-import { mat, canvasTexture, rng } from './kit.js';
+import { mat, canvasTexture, rng, weather } from './kit.js';
 import { loadPBR, loadTexture, loadHDR } from './assets.js';
 import { people as makePeople } from './people.js';
 
@@ -272,6 +272,8 @@ async function dressStudio(scene, root, { floor, wallMat, W, cx, nBays, lobbySig
 
   // polished, sealed studio concrete: low roughness so practicals and LED walls reflect in it
   floorMat.color.set(0x56595c); floorMat.roughness = 0.6; floorMat.normalScale.set(0.6, 0.6); floorMat.envMapIntensity = 0.2; // the warehouse HDRI is bright: at grazing angles a stronger env turns the floor white
+  // worn, patchy sheen and tone across the big floor so its texture never reads as a repeat
+  weather(floorMat, { vary: 0.14, scale: 5, roughVary: 0.4 });
   floor.material = floorMat;
   // matt dark painted plaster on the hall walls
   for (const k of ['map', 'normalMap', 'roughnessMap']) wallMat[k] = wall[k];

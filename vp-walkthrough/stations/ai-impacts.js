@@ -601,6 +601,11 @@ export async function create(ctx) {
     const fac2 = fac.clone(); const fac3 = fac.clone();
     [[fac, 30, 4], [fac2, 18, 4], [fac3, 3, 2]].forEach(([m, rx, ry]) => { if (m.map) ['map', 'normalMap', 'roughnessMap'].forEach((s) => { m[s] = m[s].clone(); m[s].repeat.set(rx, ry); m[s].needsUpdate = true; }); });
     const roofM = new THREE.MeshStandardMaterial({ color: 0x5c6064, roughness: 0.8, metalness: 0.3 });
+    // weathering: colour variation, rain run-off under the parapet and dirt splashed up from the yard
+    if (yard) kit.weather(yard, { vary: 0.22, scale: 14, roughVary: 0.3 });
+    for (const m of [fac, fac2]) kit.weather(m, { vary: 0.1, scale: 9, grime: 0.55, grimeY: 0, grimeH: 2.2, streaks: 0.28, streakTop: 14.4 });
+    kit.weather(fac3, { vary: 0.08, scale: 5, grime: 0.4, grimeY: 3.6, grimeH: 1.2, streaks: 0.2, streakTop: 7.8 });
+    kit.weather(roofM, { vary: 0.15, scale: 8 });
     const bld = new THREE.Mesh(new THREE.BoxGeometry(64, 15, 110), [fac, fac, roofM, roofM, fac2, fac2]);
     bld.position.set(-40, 7.5, -95); L.add(bld);
     const bandM = new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.6 });

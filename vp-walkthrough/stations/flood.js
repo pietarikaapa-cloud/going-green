@@ -574,7 +574,12 @@ export async function create(ctx) {
   const pavingMatW = pavingMat.clone();
   addWet(pavingMat, WET); addWet(pavingMatW, WET);
   const quayG = planarUV(new THREE.PlaneGeometry(40, 96, 1, 1).rotateX(-Math.PI / 2).translate(-12, 0, -36), 4);
-  W.add(new THREE.Mesh(quayG, pavingMatW));
+  const quayMesh = new THREE.Mesh(quayG, pavingMatW); W.add(quayMesh);
+  // rain-soaked cobbles mirror the lamps, windows and shelter (one small extra render while the quay is dry)
+  const wetRefl = kit.planarReflection(W, { planeY: ctx.origin.y, width: 480, height: 270 });
+  wetRefl.patch(pavingMatW, { strength: 0.8, rough0: 0.3, rough1: 0.85, streak: 0.06, distort: 0.07 });
+  wetRefl.patch(pavingMat, { strength: 0.8, rough0: 0.3, rough1: 0.85, streak: 0.06, distort: 0.07 });
+  wetRefl.hide(quayMesh);
 
   // stone texture for embankments, bridge, church
   const stoneMap = makeTex(512, 512, (c, w, h) => {
@@ -755,6 +760,7 @@ export async function create(ctx) {
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 5, -20), 200);
     return g;
   }
+  wetRefl.hide(waterW);
   const rainMat = (o) => new THREE.ShaderMaterial({
     uniforms: Object.assign({ uTime: { value: 0 }, uStorm: { value: 1 }, uTop: { value: 18 }, uBottom: { value: 0 }, uNear: { value: 2 }, uFar: { value: 60 }, uWind: { value: new THREE.Vector2(1.4, 0.6) }, uColor: { value: new THREE.Color(0.5, 0.54, 0.6) }, uFlash: { value: 0 }, uAlpha: { value: 0.5 } }, o),
     vertexShader: rainVert, fragmentShader: rainFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -767,6 +773,7 @@ export async function create(ctx) {
   });
   const rainW = new THREE.LineSegments(rainWGeo, rainMat({ uTop: { value: 16 }, uBottom: { value: -2 }, uNear: { value: 12 }, uFar: { value: 55 }, uAlpha: { value: 0.2 } }));
   rainW.frustumCulled = false; rainW.renderOrder = 5; W.add(rainW);
+  wetRefl.hide(rainW);
 
   // ---------- debris (instanced, both scenes)
   const firstMesh = (g, name) => { if (!g) return null; let m = null; g.scene.updateMatrixWorld(true); g.scene.traverse((o) => { if (o.isMesh && (!m || o.name === name)) m = o; }); return m && { geometry: m.geometry.clone().applyMatrix4(m.matrixWorld).translate(0, -0.06, 0), material: m.material }; };
@@ -1127,6 +1134,7 @@ export async function create(ctx) {
       topLight.intensity = (12 + 18 * worldV) + fl * 60;
       lampLight.intensity = 4 * (0.94 + 0.06 * Math.sin(t * 23.0) * Math.sin(t * 7.1));
       vol.update(state);
+      wetRefl.update(state.camera, worldV * kit.smooth(0.03, -0.02, L)); // once the quay is under water the water shader reflects instead
     },
     dispose() {},
   };

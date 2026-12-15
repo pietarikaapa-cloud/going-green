@@ -413,6 +413,7 @@ export async function create(ctx) {
   const nearTrail = (x, z) => { let m = 1e9; for (const p of trail) m = Math.min(m, Math.hypot(p.x - x, p.y - z)); return m; };
   const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, bumpMap: noiseT, bumpScale: 0.4 });
   if (snowNw) { treeMat.normalMap = snowNw; treeMat.normalScale.set(1.2, 1.2); }
+  kit.weather(treeMat, { vary: 0.14, scale: 1.6, roughVary: 0.25 }); // clumps of fresher and older snow, tree to tree
   const dummy = new THREE.Object3D();
   function scatter(geo, count, dmin, dmax, hmin, hmax, clump, tries = 20) {
     const im = new THREE.InstancedMesh(geo, treeMat, count);
@@ -640,6 +641,7 @@ export async function create(ctx) {
   // physical tykky spruces
   const physTreeMat = addDissolve(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, bumpMap: noiseT, bumpScale: 0.5 }), dU);
   if (snowNw) { physTreeMat.normalMap = snowNw; physTreeMat.normalScale.set(1.4, 1.4); }
+  kit.weather(physTreeMat, { vary: 0.1, scale: 0.9, roughVary: 0.25 });
   const physTrees = [[-6.3, -5.7, 3.5, 3], [-4.5, -7.7, 2.6, 5], [6.7, -4.5, 3.1, 8]];
   for (const [x, z, h, s] of physTrees) {
     const m = new THREE.Mesh(tykkyGeometry(100 + s, { segW: 20, segH: 14, lumps: 12 }), physTreeMat);
