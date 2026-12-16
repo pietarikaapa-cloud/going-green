@@ -330,8 +330,8 @@ export async function create(ctx) {
     pm.dispose();
   } catch (e) { /* no env, the road stays dull */ }
 
-  W.add(new THREE.HemisphereLight(0x55607a, 0x141218, 0.7));
-  const moonish = new THREE.DirectionalLight(0x8090b8, 0.35); moonish.position.set(40, 60, -80); W.add(moonish);
+  W.add(new THREE.HemisphereLight(0x4a5470, 0x100e14, 0.45));
+  const moonish = new THREE.DirectionalLight(0x8090b8, 0.22); moonish.position.set(40, 60, -80); W.add(moonish);
   const stallL = new THREE.PointLight(0xffb070, 26, 14, 2); stallL.position.set(-7.4, 2.6, -18); W.add(stallL);
   const neonL = new THREE.PointLight(0xff4f9a, 26, 14, 2); neonL.position.set(-8.2, 4.0, -13.5); W.add(neonL);
   const cyanL = new THREE.PointLight(0x46e0ff, 20, 14, 2); cyanL.position.set(8.2, 4.5, -24); W.add(cyanL);
@@ -343,7 +343,7 @@ export async function create(ctx) {
   const roadMesh = new THREE.Mesh(uvFromXZ(roadGeo, 12), roadMat); W.add(roadMesh);
   // wet-road mirror: the street, its signs and people reflected in the asphalt (one small extra render per frame)
   const wetRefl = kit.planarReflection(W, { planeY: ctx.origin.y, width: 480, height: 270 });
-  wetRefl.patch(roadMat, { strength: 1.1, rough0: 0.12, rough1: 0.7, streak: 0.07, distort: 0.05 });
+  wetRefl.patch(roadMat, { strength: 1.25, rough0: 0.12, rough1: 0.7, streak: 0.15, distort: 0.05 });
   const pave = pavingTexture(kit, 77);
   const paveMat = new THREE.MeshStandardMaterial({ map: pave, roughness: 0.5, roughnessMap: kit.noiseTexture(256, 5), color: 0x8a8478, envMapIntensity: 1.2 });
   const conN2 = conN && conN.clone(); if (conN2) { conN2.repeat.set(2, 2); conN2.needsUpdate = true; paveMat.normalMap = conN2; }
@@ -351,7 +351,7 @@ export async function create(ctx) {
   const swGeos = [];
   for (const s of [-1, 1]) { const g = new THREE.BoxGeometry(FRONT - 6 + 0.4, 0.12, 220); g.translate(s * (6 + (FRONT - 6 + 0.4) / 2), 0.06, -100); swGeos.push(uvFromXZ(g, 6)); }
   const paveMesh = new THREE.Mesh(mergeGeometries(swGeos), paveMat); W.add(paveMesh);
-  wetRefl.patch(paveMat, { strength: 0.6, rough0: 0.15, rough1: 0.5, streak: 0.05, distort: 0.06 });
+  wetRefl.patch(paveMat, { strength: 0.7, rough0: 0.15, rough1: 0.5, streak: 0.1, distort: 0.06 });
   wetRefl.hide(roadMesh, paveMesh);
 
   // ---------- buildings: one merged geometry, five to nine floors, closed off by a block at the far end ----------
@@ -458,9 +458,32 @@ export async function create(ctx) {
     const arm = new THREE.BoxGeometry(1.4, 0.08, 0.1); arm.translate(s * 5.65, 6.9, z); poleGeos.push(strip(arm));
     const head = new THREE.BoxGeometry(0.6, 0.12, 0.26); head.translate(s * 5.0, 6.84, z); poleGeos.push(strip(head));
     lampPos.push(s * 5.0, 6.7, z); glowCol.push(0.95, 0.72, 0.45);
-    refl.push([s * 4.4, z + 2.4, 0.9, 5.5, false, 0.95, 0.7, 0.45, 0.5]);
+    refl.push([s * 4.4, z + 3.6, 0.9, 8.5, false, 0.95, 0.7, 0.45, 0.5]);
   }
   W.add(new THREE.Mesh(mergeGeometries(poleGeos), metalMat));
+
+  // light cones through the mist under each street lamp, and the warm pool they leave on the wet ground
+  // (the look Cycles gave in a path-traced test, faked here with additive geometry)
+  const coneGeos = [], poolGeos = [];
+  for (let i = 0; i < lampPos.length; i += 3) {
+    const g = new THREE.ConeGeometry(2.3, 6.7, 28, 1, true); g.translate(lampPos[i], 6.7 / 2, lampPos[i + 2]); coneGeos.push(strip(g));
+    const q = new THREE.PlaneGeometry(4.2, 4.2); q.rotateX(-Math.PI / 2); q.translate(lampPos[i], 0.02, lampPos[i + 2]); poolGeos.push(q);
+  }
+  const lampCones = new THREE.Mesh(mergeGeometries(coneGeos), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uColor: { value: new THREE.Color(1.0, 0.74, 0.46) }, uK: { value: 0.075 }, uFog: { value: 0.0105 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vH; varying float vD;
+      void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz);
+        vH = clamp(position.y / 6.7, 0.0, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uK, uFog; varying vec3 vN; varying vec3 vV; varying float vH; varying float vD;
+      void main() { float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.6);
+        float a = edge * (0.15 + 0.85 * vH * vH) * smoothstep(0.0, 0.45, vH) * smoothstep(1.0, 0.9, vH);
+        a *= exp(-vD * vD * uFog * uFog * 0.6) * smoothstep(3.0, 14.0, vD);
+        gl_FragColor = vec4(uColor * a * uK, 1.0); }`,
+  }));
+  lampCones.renderOrder = 4; lampCones.frustumCulled = false; W.add(lampCones);
+  const lampPools = new THREE.Mesh(mergeGeometries(poolGeos), new THREE.MeshBasicMaterial({ map: softDot(kit), color: new THREE.Color(0.24, 0.165, 0.1), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  lampPools.renderOrder = 2; W.add(lampPools);
 
   const glowTex = softDot(kit);
   function glowPoints(pos, col, size, opacity) {
@@ -558,7 +581,7 @@ export async function create(ctx) {
     neonMeshes.push({ m1, s2, seed: i * 3.1 + 1, base: 2.0 });
     const c = new THREE.Color(n.color);
     lampPos.push(n.x, n.y, n.z + 0.4); glowCol.push(c.r * 0.7, c.g * 0.7, c.b * 0.7);
-    if (n.vertical) refl.push([n.x * 0.86, n.z + 3.2, 1.1, 7.5, false, c.r, c.g, c.b, 0.55]);
+    if (n.vertical) refl.push([n.x * 0.86, n.z + 5.0, 1.1, 11.5, false, c.r, c.g, c.b, 0.65]);
     else refl.push([0, END + 4, 9, 9, false, c.r, c.g, c.b, 0.35]);
   });
   // shop windows spill onto the wet pavement
@@ -609,7 +632,7 @@ export async function create(ctx) {
   const rainMat = new THREE.ShaderMaterial({ vertexShader: rainVert, fragmentShader: rainFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     uniforms: { uTime: { value: 0 }, uTop: { value: 16 }, uNear: { value: 12 }, uFar: { value: 50 }, uWind: { value: new THREE.Vector2(0.6, 0.3) }, uColor: { value: new THREE.Color(0.55, 0.58, 0.68) }, uAlpha: { value: 0.1 } } });
   const rain = new THREE.LineSegments(rainG, rainMat); rain.frustumCulled = false; rain.renderOrder = 5; W.add(rain);
-  wetRefl.hide(rain, smog);
+  wetRefl.hide(rain, smog, lampPools);
 
   // ---------- the crowd: people walking the pavements, some under umbrellas ----------
   const MAXN = HIGH ? 300 : 160;
@@ -728,7 +751,9 @@ export async function create(ctx) {
   const potSteam = makePuffs([new THREE.Vector3(DX - 0.05, 1.42, DZ + 0.62)], { per: 6, period: 4.5, rise: 0.55, drift: [0.12, 0.02], grow: 1.6, size: 0.45, color: 0xd8d4d0, opacity: 0.28 });
   group.add(potSteam.points);
   // a pink lamp off camera left matches the virtual RAMEN sign
-  const pGreen = new THREE.PointLight(0xff5aa0, 0, 12, 1.6); pGreen.position.set(-8.6, 3.6, -3.2); group.add(pGreen);
+  const pGreen = new THREE.PointLight(0xff5aa0, 0, 13, 1.5); pGreen.position.set(-8.6, 3.6, -3.2); group.add(pGreen);
+  // and a cyan one off camera right for the HOTEL sign, so the actors pick up a rim of the street's colour
+  const pCyan = new THREE.PointLight(0x46d8ff, 0, 12, 1.6); pCyan.position.set(7.6, 4.2, -8.5); group.add(pCyan);
 
   // stand-ins (agent A): real rigged actors in dark coats, idling deterministically from state.time
   const standIns = await kit.people([
@@ -869,7 +894,8 @@ export async function create(ctx) {
       pFire.intensity = 4.5 * on * flick(1.3);
       bulbMat.color.setScalar(0.15 + 0.85 * on);
       const neonFlick = (seed) => { const burst = Math.sin(T * 0.6 + seed * 2.3) > 0.7; return burst ? (hash1(Math.floor(T * 15) + seed * 91) > 0.4 ? 1 : 0.15) : 1; };
-      pGreen.intensity = 8 * on * (0.9 + 0.1 * neonFlick(neonMeshes[0].seed));
+      pGreen.intensity = 13 * on * (0.9 + 0.1 * neonFlick(neonMeshes[0].seed));
+      pCyan.intensity = 7 * on;
       drawScreen(Math.min(1, rv), seed, count);
       for (const [m, base] of physEnv) m.envMapIntensity = base * rv;
 
