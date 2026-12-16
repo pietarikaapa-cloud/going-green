@@ -19,6 +19,30 @@ function meshOf(g) {
   return { geometry: m.geometry.clone().applyMatrix4(m.matrixWorld), material: m.material };
 }
 
+// film1-alt: the largest mesh of a model, node transforms baked in, recentred to x/z = 0 and its base at y = 0
+// (back face at z = 0 when back = true, for things mounted on a wall)
+function baseMeshOf(g, back = false) {
+  if (!g) return null;
+  let m = null, nv = -1; g.scene.updateMatrixWorld(true);
+  g.scene.traverse((o) => { if (o.isMesh && o.geometry.attributes.position.count > nv) { m = o; nv = o.geometry.attributes.position.count; } });
+  if (!m) return null;
+  const geo = m.geometry.clone().applyMatrix4(m.matrixWorld); geo.computeBoundingBox();
+  const b = geo.boundingBox; geo.translate(-(b.min.x + b.max.x) / 2, -b.min.y, back ? -b.min.z : -(b.min.z + b.max.z) / 2);
+  return { geometry: geo, material: m.material };
+}
+// every mesh of a model merged per material, recentred like baseMeshOf
+function allMeshesOf(g) {
+  if (!g) return null;
+  g.scene.updateMatrixWorld(true);
+  const byMat = new Map();
+  g.scene.traverse((o) => { if (o.isMesh) { const k = o.material.uuid; if (!byMat.has(k)) byMat.set(k, { material: o.material, geos: [] });
+    const ge = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const a of Object.keys(ge.attributes)) if (!['position', 'normal', 'uv'].includes(a)) ge.deleteAttribute(a); byMat.get(k).geos.push(ge); } });
+  const parts = [...byMat.values()].map((v) => ({ material: v.material, geometry: mergeGeometries(v.geos) }));
+  const bb = new THREE.Box3(); parts.forEach((q) => { q.geometry.computeBoundingBox(); bb.union(q.geometry.boundingBox); });
+  parts.forEach((q) => q.geometry.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2));
+  return { parts, size: bb.getSize(new THREE.Vector3()) };
+}
+
 const FILM_SEED = 1042;
 
 export const meta = {
@@ -301,6 +325,11 @@ export async function create(ctx) {
     GL('trashbag'), GL('cardboard_box_01'),
   ]);
   const bagM = meshOf(bagG), boxM = meshOf(boxG);
+  // film1-alt: more CC0 Poly Haven models (hidden_alley collection and others), see assets/CREDITS.md
+  const [facKit, shutG, carG, acG, canG, ubG, mhG] = HIGH ? await Promise.all([
+    GL('modular_urban_apartments_facade'), GL('rollershutter_door'), GL('covered_car'), GL('exterior_aircon_unit'),
+    GL('metal_trash_can'), GL('utility_box_01'), GL('water_manhole_cover'),
+  ]) : [];
 
   const vol = kit.makeLEDVolume({ revealMode: 'diffusion' });
   // the black rubber kick would draw a line through the floor-to-wall blend; our floor dressing replaces it
@@ -380,16 +409,20 @@ export async function create(ctx) {
   const fl = (n) => Math.round(n / 3.4) * 3.4; // heights in whole floors
   const units = []; // ground-floor shop units: { s, z0, z1, kind }
   const END = -138;  // the street ends at a cross block
+  const KIT_Z = -84;  // film1-alt: buildings nearer than this get modelled facades from the CC0 kit
+  const kitFacades = [];
   for (const s of [-1, 1]) {
     let z = -4;
     while (z > END) {
       const d = Math.min(8 + R() * 14, z - END);
-      const h = fl(17 + R() * 14 + (R() < 0.2 ? 10 : 0));
+      let h = fl(17 + R() * 14 + (R() < 0.2 ? 10 : 0));
       const wdt = 14 + R() * 10;
       const tint = tintOf(), uo = Math.floor(R() * 16) / 16;
       const cz = z - d / 2;
+      const kitB = !!facKit && z - d / 2 > KIT_Z;
+      if (kitB) { const nf = Math.max(3, Math.floor((h - 3.4 - 0.75) / 3)); h = 3.4 + nf * 3 + 0.5; kitFacades.push({ s, z, d, h, nf, tint }); }
       box(s * (FRONT + wdt / 2), h / 2, cz, wdt, h, d, uo, tint);
-      if (R() < 0.6) { const every = R() < 0.5 ? 1 : 2; for (let y = 3.4 * 2; y < h - 2; y += 3.4 * every) box(s * (FRONT - 0.3), y - 0.5, cz, 0.6, 0.18, d - 0.4, 0, tint.clone().multiplyScalar(0.8), true); }
+      if (R() < 0.6) { const every = R() < 0.5 ? 1 : 2; if (!kitB) for (let y = 3.4 * 2; y < h - 2; y += 3.4 * every) box(s * (FRONT - 0.3), y - 0.5, cz, 0.6, 0.18, d - 0.4, 0, tint.clone().multiplyScalar(0.8), true); }
       if (R() < 0.6) box(s * (FRONT + wdt * (0.2 + R() * 0.5)), h + 1.2, cz + (R() - 0.5) * d * 0.4, 2 + R() * 2, 2.4, 2 + R() * 2, 0, tint, true); // plant rooms
       // shop units along the ground floor
       let u = z - 0.3;
@@ -411,6 +444,72 @@ export async function create(ctx) {
   W.add(new THREE.Mesh(mergeGeometries(fGeos), new THREE.MeshStandardMaterial({ map: fac.map, emissiveMap: fac.emissive, emissive: 0xffffff, emissiveIntensity: 0.6, vertexColors: true, roughness: 0.95, envMapIntensity: 0.25 })));
   W.add(new THREE.Mesh(mergeGeometries(pGeos), new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.8, roughnessMap: kit.noiseTexture(128, 17), envMapIntensity: 0.4 })));
 
+  // ---------- film1-alt: modelled facades (CC0 modular kit, Poly Haven) on the nearer buildings ----------
+  // 3 m x 3 m wall modules with real window reveals, frames and glass, a fascia over the shops and a crown cornice,
+  // placed just in front of the box buildings (whose painted windows they hide). About a third of the windows are lit.
+  const kitHide = [];
+  if (facKit && kitFacades.length) {
+    const KR = kit.rng(5150);
+    facKit.scene.updateMatrixWorld(true);
+    const partsOf = (name) => { const o = facKit.scene.getObjectByName(name); const out = []; if (!o) return out;
+      o.traverse((m) => { if (m.isMesh) out.push({ geometry: m.geometry, material: m.material }); }); return out; };
+    const inst = new Map(); const add = (name, m, c) => { if (!inst.has(name)) inst.set(name, []); inst.get(name).push([m.clone(), c]); };
+    const TYPES = ['centered_large', 'centered_small', 'centered_double', 'offset_small'];
+    const PAL = [[0.62, 0.62, 0.66], [0.85, 0.8, 0.72], [0.55, 0.6, 0.68], [0.8, 0.66, 0.52], [0.48, 0.46, 0.46], [0.75, 0.72, 0.7]].map((c) => new THREE.Color(...c));
+    const LIT = [[1.0, 0.7, 0.4], [0.95, 0.82, 0.62], [0.55, 0.7, 1.0], [1.0, 0.58, 0.3], [0.85, 0.8, 0.7], [0.9, 0.5, 0.35]].map((c) => new THREE.Color(...c));
+    const acSpots = [];
+    const Mt = new THREE.Matrix4(), Rt = new THREE.Matrix4(), St = new THREE.Matrix4(), Pv = new THREE.Vector3();
+    for (const b of kitFacades) {
+      const n = Math.max(1, Math.round(b.d / 3.1)), k = b.d / (3 * n);
+      const t1 = TYPES[Math.floor(KR() * TYPES.length)], t2 = KR() < 0.55 ? t1 : TYPES[Math.floor(KR() * TYPES.length)];
+      const col = PAL[Math.floor(KR() * PAL.length)];
+      const xF = b.s * (FRONT - 0.26);
+      Rt.makeRotationY(b.s < 0 ? Math.PI / 2 : -Math.PI / 2);
+      const mod = (bay, y) => { const pz = b.s < 0 ? b.z - b.d + bay * 3 * k : b.z - bay * 3 * k; St.makeScale(k, 1, 1); Mt.makeTranslation(xF, y, pz); return new THREE.Matrix4().multiplyMatrices(Mt, Rt).multiply(St); };
+      for (let bay = 0; bay < n; bay++) {
+        add('base_standard_01', mod(bay, 3.12), col);
+        add('crown_standard_standard_01', mod(bay, 3.4 + b.nf * 3), col);
+        const ty = bay % 2 ? t2 : t1;
+        for (let f = 0; f < b.nf; f++) {
+          const y = 3.4 + f * 3, m = mod(bay, y);
+          if (f > 0) add('cornice_standard_standard_01', m, col);
+          if (KR() < 0.07) { add('wall_standard_standard_01', m, col); continue; }
+          add(`wall_window_${ty}_01`, m, col); add(`window_${ty}_01`, m, col);
+          const lit = KR() < 0.32;
+          add(`window_${ty}_01|${lit ? 'lit' : 'dark'}`, m, lit ? LIT[Math.floor(KR() * LIT.length)].clone().multiplyScalar(0.55 + KR() * 0.4) : col);
+          if (ty === 'offset_small' && KR() < 0.4) { Pv.set(-2.2, 0.45, 0).applyMatrix4(m); acSpots.push([Pv.clone(), b.s]); }
+        }
+      }
+    }
+    const glassDark = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.05, metalness: 0.0, envMapIntensity: 2.2 });
+    const glassLit = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const tuned = new Map();
+    // light from the shop windows below washes up the lower floors (a cheap bounce term in place of real GI)
+    const spill = (c) => { c.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <project_vertex>', '#include <project_vertex>\n{ vec4 fw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n fw = instanceMatrix * fw;\n#endif\n vWY = (modelMatrix * fw).y; }');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * (vec3(0.30, 0.20, 0.22) * exp(-max(vWY - 3.2, 0.0) / 2.4) + vec3(0.025, 0.026, 0.034));');
+    }; c.customProgramCacheKey = () => 'film1alt-spill'; return c; };
+    const tune = (mt) => { if (tuned.has(mt)) return tuned.get(mt); const c = mt.clone(); c.color.setScalar(/plaster/.test(mt.name) ? 0.5 : 0.55); c.roughness = 0.85; c.envMapIntensity = 0.45; spill(c); tuned.set(mt, c); return c; };
+    for (const [key, list] of inst) {
+      const [name, mode] = key.split('|');
+      for (const part of partsOf(name)) {
+        const isGlass = /glass/.test(part.material.name);
+        if (!!mode !== isGlass) continue;
+        const im = new THREE.InstancedMesh(part.geometry, mode === 'lit' ? glassLit : mode === 'dark' ? glassDark : tune(part.material), list.length);
+        list.forEach(([m, c], i) => { im.setMatrixAt(i, m); im.setColorAt(i, c); });
+        im.frustumCulled = false; W.add(im);
+        if (mode !== 'lit') kitHide.push(im);
+      }
+    }
+    const ac = baseMeshOf(acG, true);
+    if (ac && acSpots.length) {
+      const im = new THREE.InstancedMesh(ac.geometry, tune(ac.material), acSpots.length);
+      acSpots.forEach(([p, s], i) => { Rt.makeRotationY(s < 0 ? Math.PI / 2 : -Math.PI / 2); Mt.makeTranslation(p.x, p.y, p.z); im.setMatrixAt(i, new THREE.Matrix4().multiplyMatrices(Mt, Rt)); im.setColorAt(i, new THREE.Color(0.8, 0.8, 0.8)); });
+      W.add(im); kitHide.push(im);
+    }
+    wetRefl.hide(...kitHide);
+  }
+
   // shop windows: lit interiors of five kinds (noodle bar, convenience store, shutter down, bar, pharmacy)
   const shopTex = kit.canvasTexture(1280, 256, (c) => {
     const r = kit.rng(31);
@@ -430,24 +529,143 @@ export async function create(ctx) {
       for (let s = 0; s < 4; s++) { c.fillStyle = 'rgba(0,0,0,0.28)'; c.fillRect(x0 + 18, 80 + s * 40, 220, 5); for (let j = 0; j < 14; j++) { c.fillStyle = `rgba(${40 + r() * 80},${30 + r() * 60},${30 + r() * 60},0.55)`; c.fillRect(x0 + 20 + j * 15, 60 + s * 40, 10, 18); } }
       if (i === 0 || i === 3) for (let j = 0; j < 3; j++) { c.fillStyle = 'rgba(10,6,6,0.75)'; c.beginPath(); c.ellipse(x0 + 60 + j * 70, 210, 22, 46, 0, 0, Math.PI * 2); c.fill(); c.fillRect(x0 + 52 + j * 70, 150, 16, 30); }
       c.fillStyle = k[2]; c.fillRect(x0, 0, 256, 30); c.fillStyle = 'rgba(0,0,0,0.55)'; for (let j = 0; j < 6; j++) c.fillRect(x0 + 20 + j * 38, 10, 24, 10);
-      c.fillStyle = '#121214'; c.fillRect(x0, 30, 256, 6); c.fillRect(x0, 0, 8, 256); c.fillRect(x0 + 248, 0, 8, 256); c.fillRect(x0 + 124, 36, 8, 220);
-      c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(x0 + 10, 40, 100, 210);
+      if (!facKit) { c.fillStyle = '#121214'; c.fillRect(x0, 30, 256, 6); c.fillRect(x0, 0, 8, 256); c.fillRect(x0 + 248, 0, 8, 256); c.fillRect(x0 + 124, 36, 8, 220);
+        c.fillStyle = 'rgba(255,255,255,0.05)'; c.fillRect(x0 + 10, 40, 100, 210); }
     });
   });
-  const shopPos = [], shopUV = [], shopIdx = [];
+  // film1-alt: a more detailed interior back wall per kind (2560 x 512: five 512 px slices), drawn procedurally
+  const interiorTex = facKit ? kit.canvasTexture(2560, 512, (c) => {
+    const r = kit.rng(77);
+    const K = [['#3a2214', '#c98a52', '#ffcf8a'], ['#2a3036', '#c8d6e0', '#f4fbff'], ['#222', '#444', '#666'], ['#2a1024', '#a04878', '#ff9ad0'], ['#14302a', '#a8dcc8', '#eafff6']];
+    const prod = ['#d8402a', '#f0c030', '#2a70c8', '#e8e8e0', '#38a050', '#c84a8a', '#202428', '#f07a20', '#7a4ac8', '#a0d0e8'];
+    K.forEach((k, i) => {
+      const x0 = i * 512, sz = 512;
+      const g = c.createLinearGradient(0, 0, 0, sz); g.addColorStop(0, k[1]); g.addColorStop(1, k[0]);
+      c.fillStyle = g; c.fillRect(x0, 0, sz, sz);
+      if (i === 1 || i === 4) { // shop shelving full of goods, a lit price rail on each shelf
+        for (let row = 0; row < 6; row++) {
+          const yb = 470 - row * 68; let x = x0 + 6;
+          while (x < x0 + sz - 10) {
+            const w = 8 + r() * 22, h = 24 + r() * 34, col = prod[Math.floor(r() * prod.length)];
+            if (r() < 0.06) { x += w; continue; }
+            c.fillStyle = col; c.fillRect(x, yb - h, w - 2, h);
+            c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(x, yb - h, w - 2, 3);
+            c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(x + w - 5, yb - h, 3, h);
+            if (r() < 0.5) { c.fillStyle = 'rgba(255,255,255,0.5)'; c.fillRect(x + 2, yb - h * 0.6, w - 6, 4); }
+            x += w;
+          }
+          c.fillStyle = '#d8dde0'; c.fillRect(x0, yb, sz, 6); c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(x0, yb + 6, sz, 8);
+        }
+        for (let u = 0; u < 4; u++) { c.fillStyle = 'rgba(30,32,36,0.9)'; c.fillRect(x0 + u * 170, 60, 6, 440); }
+      } else if (i === 0 || i === 3) { // bar or noodle counter: bottles and bowls on shelves, a menu board, lamps
+        for (let row = 0; row < 3; row++) {
+          const yb = 300 - row * 70; let x = x0 + 10;
+          while (x < x0 + sz - 12) { const w = 6 + r() * 8, h = 26 + r() * 30;
+            c.fillStyle = `hsla(${r() * 60 + (i === 3 ? 280 : 10)},60%,${30 + r() * 40}%,0.95)`; c.fillRect(x, yb - h, w, h); c.fillRect(x + w * 0.3, yb - h - 10, w * 0.4, 10);
+            c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(x + 1, yb - h + 3, 2, h - 6); x += w + 3 + r() * 5; }
+          c.fillStyle = '#2a1a10'; c.fillRect(x0, yb, sz, 7);
+        }
+        c.fillStyle = k[2]; c.fillRect(x0 + 40, 30, 430, 60); c.fillStyle = 'rgba(40,20,10,0.8)';
+        for (let j = 0; j < 7; j++) { c.fillRect(x0 + 55 + j * 60, 42, 44, 8); c.fillRect(x0 + 55 + j * 60, 60, 30, 6); c.fillRect(x0 + 55 + j * 60, 74, 38, 6); }
+        c.fillStyle = '#1c120c'; c.fillRect(x0, 330, sz, 182); // back counter
+        c.fillStyle = 'rgba(255,200,140,0.4)'; c.fillRect(x0, 330, sz, 5);
+        for (let j = 0; j < 4; j++) { const cx = x0 + 70 + j * 120; const lg = c.createRadialGradient(cx, 120, 2, cx, 120, 40); lg.addColorStop(0, 'rgba(255,235,200,1)'); lg.addColorStop(1, 'rgba(255,200,140,0)'); c.fillStyle = lg; c.fillRect(cx - 40, 80, 80, 80); }
+        for (let j = 0; j < 3; j++) { c.fillStyle = 'rgba(12,8,8,0.92)'; c.beginPath(); c.ellipse(x0 + 110 + j * 150, 420, 42, 80, 0, 0, Math.PI * 2); c.fill(); c.beginPath(); c.arc(x0 + 110 + j * 150, 320, 26, 0, Math.PI * 2); c.fill(); }
+      }
+    });
+  }) : null;
+  const shopPos = [], shopUV = [], shopIdx = [], shopLoc = [], shopT = [], shopN = [], shopW = [], shopSl = [];
+  const shutters = [];
   for (const un of units) {
     const u0 = un.kind / 5 + 0.002, u1 = (un.kind + 1) / 5 - 0.002;
-    let a, b;
-    if (un.s) { const x = un.s * (FRONT - 0.02); a = [x, 0.12, un.z0 - 0.15]; b = [x, 0.12, un.z1 + 0.15]; if (un.s < 0) [a, b] = [b, a]; }
-    else { a = [un.z1, 0.1, END - 0.02]; b = [un.z0, 0.1, END - 0.02]; }
+    let a, b, nIn;
+    if (un.s) { const x = un.s * (FRONT - 0.02); a = [x, 0.12, un.z0 - 0.15]; b = [x, 0.12, un.z1 + 0.15]; if (un.s < 0) [a, b] = [b, a]; nIn = [un.s, 0, 0]; }
+    else { a = [un.z1, 0.1, END - 0.02]; b = [un.z0, 0.1, END - 0.02]; nIn = [0, 0, -1]; }
+    if (facKit && un.kind === 2 && un.s) shutters.push(un);
     const n = shopPos.length / 3, H = 3.0;
+    const w = Math.hypot(b[0] - a[0], b[2] - a[2]), T = [(b[0] - a[0]) / w, 0, (b[2] - a[2]) / w];
     shopPos.push(...a, ...b, b[0], b[1] + H, b[2], a[0], a[1] + H, a[2]);
     shopUV.push(u0, 0, u1, 0, u1, 1, u0, 1);
+    shopLoc.push(0, 0, 1, 0, 1, 1, 0, 1);
+    for (let k = 0; k < 4; k++) { shopT.push(...T); shopN.push(...nIn); shopW.push(w); shopSl.push(u0, u1); }
     shopIdx.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   const shopG = new THREE.BufferGeometry();
   shopG.setAttribute('position', new THREE.Float32BufferAttribute(shopPos, 3)); shopG.setAttribute('uv', new THREE.Float32BufferAttribute(shopUV, 2)); shopG.setIndex(shopIdx);
-  { const sm = new THREE.MeshBasicMaterial({ map: shopTex, side: THREE.DoubleSide }); sm.color.setScalar(0.72); W.add(new THREE.Mesh(shopG, sm)); }
+  if (!facKit) { const sm = new THREE.MeshBasicMaterial({ map: shopTex, side: THREE.DoubleSide }); sm.color.setScalar(0.72); W.add(new THREE.Mesh(shopG, sm)); }
+  else {
+    // film1-alt: shop windows as rooms behind glass (interior mapping): the view ray is traced into a 3.2 m deep box
+    // (back wall, side walls, floor and a lit ceiling) behind each pane, so the shelves keep their depth and parallax
+    shopG.setAttribute('aLoc', new THREE.Float32BufferAttribute(shopLoc, 2)); shopG.setAttribute('aT', new THREE.Float32BufferAttribute(shopT, 3));
+    shopG.setAttribute('aN', new THREE.Float32BufferAttribute(shopN, 3)); shopG.setAttribute('aW', new THREE.Float32BufferAttribute(shopW, 1));
+    shopG.setAttribute('aSl', new THREE.Float32BufferAttribute(shopSl, 2));
+    const sm = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
+      uniforms: { tShop: { value: interiorTex }, uFogCol: { value: FOG.clone() }, uFogD: { value: 0.0105 }, uDim: { value: 0.8 } },
+      vertexShader: `attribute vec2 aLoc, aSl; attribute vec3 aT, aN; attribute float aW;
+        varying vec2 vLoc, vSl; varying vec3 vT, vN, vWP; varying float vW;
+        void main() { vLoc = aLoc; vSl = aSl; vT = mat3(modelMatrix) * aT; vN = mat3(modelMatrix) * aN; vW = aW;
+          vec4 wp = modelMatrix * vec4(position, 1.0); vWP = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `uniform sampler2D tShop; uniform vec3 uFogCol; uniform float uFogD, uDim;
+        varying vec2 vLoc, vSl; varying vec3 vT, vN, vWP; varying float vW;
+        void main() {
+          vec3 V = normalize(vWP - cameraPosition); vec3 T = normalize(vT), N = normalize(vN);
+          vec3 d = vec3(dot(V, T), V.y, max(dot(V, N), 0.02));
+          float H = 3.0, D = 3.2, w = vW;
+          vec3 p = vec3(vLoc.x * w, vLoc.y * H, 0.0);
+          float tb = D / d.z;
+          float tx = d.x > 0.0 ? (w - p.x) / max(d.x, 1e-4) : p.x / max(-d.x, 1e-4);
+          float ty = d.y > 0.0 ? (H - p.y) / max(d.y, 1e-4) : p.y / max(-d.y, 1e-4);
+          float t = min(tb, min(tx, ty)); vec3 h = p + d * t;
+          vec3 base = texture2D(tShop, vec2(mix(vSl.x, vSl.y, 0.5), 0.96)).rgb;
+          float kind = floor(vSl.x * 5.0 + 0.01);
+          vec3 c;
+          if (t == tb) c = texture2D(tShop, vec2(mix(vSl.x, vSl.y, h.x / w), h.y / H)).rgb * 0.8;
+          else if (t == tx) c = texture2D(tShop, vec2(mix(vSl.x, vSl.y, 0.1 + 0.8 * h.z / D), h.y / H)).rgb * 0.5;
+          else if (d.y < 0.0) { vec2 q = floor(vec2(h.x, h.z) / 0.45); c = base * (0.16 + 0.06 * mod(q.x + q.y, 2.0)); }
+          else { float strip = smoothstep(0.1, 0.03, abs(fract(h.z / 1.1) - 0.5)) * step(0.3, h.x) * step(h.x, w - 0.3); c = base * (0.18 + 1.8 * strip); }
+          // a free-standing shelf (shops) or a counter (bars) part-way into the room
+          float zg = (kind == 1.0 || kind == 4.0) ? 1.5 : 1.0, hg = (kind == 1.0 || kind == 4.0) ? 1.45 : 1.05;
+          float tg = zg / d.z; vec3 g = p + d * tg;
+          if (tg < t && g.y < hg && g.x > 0.35 && g.x < w - 0.35) {
+            if (kind == 1.0 || kind == 4.0) { c = texture2D(tShop, vec2(mix(vSl.x, vSl.y, fract(g.x / 2.2)), 0.08 + g.y / H * 0.95)).rgb * 0.75; }
+            else { c = vec3(0.07, 0.045, 0.03) * (0.7 + 0.3 * fract(g.x * 3.1)) + base * 0.5 * smoothstep(hg - 0.06, hg, g.y); }
+            h = g;
+          }
+          c *= mix(1.0, 0.7, h.z / D) * mix(0.75, 1.05, h.y / H);
+          float fr = pow(1.0 - abs(dot(V, N)), 4.0);
+          c = mix(c, vec3(0.09, 0.085, 0.12), fr * 0.65);
+          c += vec3(0.035) * smoothstep(0.25, 0.0, abs(vLoc.x * 0.8 - vLoc.y * 0.5 - 0.15));
+          float fx = min(vLoc.x, 1.0 - vLoc.x) * w, fy = (1.0 - vLoc.y) * H;
+          float frame = step(fx, 0.07) + step(abs(vLoc.x - 0.5) * w, 0.03) + step(abs(fy - 0.42), 0.03) + step(vLoc.y * H, 0.2);
+          c = mix(c, vec3(0.012), clamp(frame, 0.0, 1.0));
+          c *= uDim;
+          float fd = length(vWP - cameraPosition); c = mix(c, uFogCol, 1.0 - exp(-uFogD * uFogD * fd * fd));
+          gl_FragColor = vec4(c, 1.0);
+        }`,
+    });
+    W.add(new THREE.Mesh(shopG, sm));
+    // closed shops get a real roller shutter (CC0 scan) instead of a painted one
+    const sh = allMeshesOf(shutG);
+    if (sh && shutters.length) {
+      const RS = kit.rng(808);
+      sh.parts.forEach((q) => {
+        // the model has a clean and a graffiti shutter side by side; keep the half each part belongs to
+        const im = new THREE.InstancedMesh(q.geometry, q.material.clone(), shutters.length);
+        im.material.color.setScalar(0.42); im.material.envMapIntensity = 0.6;
+        im.count = 0; im.frustumCulled = false; W.add(im); q.im = im;
+      });
+      for (const un of shutters) {
+        const w = un.z0 - un.z1 - 0.3, zc = (un.z0 + un.z1) / 2;
+        const q = sh.parts[Math.floor(RS() * sh.parts.length)];
+        const g = q.geometry; g.computeBoundingBox(); const bb = g.boundingBox;
+        const sx = w / (bb.max.x - bb.min.x), sy = 3.0 / (bb.max.y - bb.min.y);
+        const m = new THREE.Matrix4().compose(new THREE.Vector3(un.s * (FRONT - 0.17), 0.12, zc), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, un.s < 0 ? Math.PI / 2 : -Math.PI / 2, 0)), new THREE.Vector3(sx, sy, 1));
+        m.multiply(new THREE.Matrix4().makeTranslation(-(bb.min.x + bb.max.x) / 2, 0, 0));
+        q.im.setMatrixAt(q.im.count++, m);
+      }
+      sh.parts.forEach((q) => { q.im.instanceMatrix.needsUpdate = true; });
+    }
+  }
 
   // ---------- street furniture: lamp posts, parked cars, bins, steam, overhead wires ----------
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x2b2c30, roughness: 0.5, metalness: 0.7, envMapIntensity: 0.6 });
@@ -504,15 +722,30 @@ export async function create(ctx) {
   const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.6, envMapIntensity: 1.2 });
   const carSpots = [[-4.9, -21, 0], [4.9, -27, Math.PI], [-4.9, -38, 0], [4.9, -46, Math.PI], [4.9, -52, Math.PI], [-4.9, -63, 0], [4.9, -78, Math.PI], [-4.9, -92, 0], [4.9, -104, Math.PI], [-4.9, -118, 0]];
   const carCols = [0x101114, 0xb8bcc2, 0x23314a, 0x5a1418, 0x2c2e30, 0xd8d8d4];
-  const cars = new THREE.InstancedMesh(mergeGeometries(carParts), carMat, carSpots.length);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3();
-  carSpots.forEach(([x, z, a], i) => {
-    E.set(0, a, 0); Q.setFromEuler(E);
-    M.compose(V.set(x, 0, z), Q, S.set(1, 1, 1)); cars.setMatrixAt(i, M);
-    cars.setColorAt(i, new THREE.Color(carCols[i % carCols.length]));
-    if (a === 0) { lampPos.push(x - 0.6, 0.85, z + 2.2, x + 0.6, 0.85, z + 2.2); glowCol.push(0.5, 0.04, 0.03, 0.5, 0.04, 0.03); } // tail lights facing the camera
-  });
-  W.add(cars);
+  const covered = allMeshesOf(carG);
+  if (!covered) {
+    const cars = new THREE.InstancedMesh(mergeGeometries(carParts), carMat, carSpots.length);
+    carSpots.forEach(([x, z, a], i) => {
+      E.set(0, a, 0); Q.setFromEuler(E);
+      M.compose(V.set(x, 0, z), Q, S.set(1, 1, 1)); cars.setMatrixAt(i, M);
+      cars.setColorAt(i, new THREE.Color(carCols[i % carCols.length]));
+      if (a === 0) { lampPos.push(x - 0.6, 0.85, z + 2.2, x + 0.6, 0.85, z + 2.2); glowCol.push(0.5, 0.04, 0.03, 0.5, 0.04, 0.03); } // tail lights facing the camera
+    });
+    W.add(cars);
+  } else {
+    // film1-alt: parked cars under weather covers (CC0 scan) instead of box cars; the covers come in a few shades
+    const coverCols = [0x8a8e96, 0x5a6270, 0xa49a88, 0x6e6a66, 0x47505e, 0x9aa0a8].map((c) => new THREE.Color(c));
+    for (const q of covered.parts) {
+      const mt = q.material.clone(); mt.envMapIntensity = 0.7; mt.roughness = 0.6; // wet cloth
+      const im = new THREE.InstancedMesh(q.geometry, mt, carSpots.length);
+      carSpots.forEach(([x, z, a], i) => {
+        E.set(0, a + (hash1(i * 7.3) - 0.5) * 0.06, 0); Q.setFromEuler(E);
+        M.compose(V.set(x, 0.0, z), Q, S.set(1, 1, 1)); im.setMatrixAt(i, M); im.setColorAt(i, coverCols[i % coverCols.length]);
+      });
+      W.add(im);
+    }
+  }
 
   // bins and boxes at the kerbs (instanced scans)
   const junk = [[bagM, 16, 0.85, 1.15], [boxM, 8, 0.8, 1.2]];
@@ -528,6 +761,24 @@ export async function create(ctx) {
     }
     W.add(im);
   });
+
+  // film1-alt: more CC0 street dressing: dustbins and utility cabinets at the kerb, manhole covers in the road
+  if (HIGH) {
+    const RD = kit.rng(4242);
+    const dress = [[baseMeshOf(canG), 9, 'kerb', 0.95], [baseMeshOf(ubG), 4, 'kerb', 1.0], [baseMeshOf(mhG), 6, 'road', 1.0]];
+    for (const [dm, n, where, sc] of dress) {
+      if (!dm) continue;
+      const mt = dm.material.clone(); mt.envMapIntensity = 0.8; mt.color.multiplyScalar(0.75);
+      const im = new THREE.InstancedMesh(dm.geometry, mt, n);
+      for (let i = 0; i < n; i++) {
+        const sd = RD() < 0.5 ? -1 : 1;
+        const x = where === 'road' ? (RD() - 0.5) * 7 : sd * (6.45 + RD() * 0.3), z = -15 - RD() * 70;
+        E.set(0, where === 'road' ? RD() * 6 : (sd < 0 ? Math.PI / 2 : -Math.PI / 2) + (RD() - 0.5) * 0.3, 0); Q.setFromEuler(E);
+        M.compose(V.set(x, where === 'road' ? -0.035 : 0.12, z), Q, S.setScalar(sc)); im.setMatrixAt(i, M);
+      }
+      W.add(im);
+    }
+  }
 
   // steam from kitchen vents and a street-food stall, and paper blown along the gutter (analytic in time)
   const steam = makePuffs([new THREE.Vector3(-7.4, 1.1, -18), new THREE.Vector3(8.6, 0.2, -31), new THREE.Vector3(-8.8, 0.2, -47), new THREE.Vector3(2.0, 0, -58), new THREE.Vector3(8.4, 0.2, -74)],

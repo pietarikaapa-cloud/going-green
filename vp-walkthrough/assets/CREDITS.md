@@ -61,3 +61,14 @@ People:
   - Casting: all eight film figures and the six game figures wear comparable business suits; clothing and roles
     are not tied to ethnicity.
   - _build/roster-game.json builds the six figures used in the Going Green island game (resources/going-green/people/).
+
+## Film 1, stage 3 (rainy street): extra CC0 models (stations/ai-crowd.js)
+All from Poly Haven (https://polyhaven.com), licence CC0 1.0 (public domain), downloaded as 1k glTF through the Poly Haven API.
+- Modular Urban Apartments Facade (James Ray Cock) — https://polyhaven.com/a/modular_urban_apartments_facade — wall, window, fascia, cornice and crown modules assembled into the facades of the nearer buildings
+- Rollershutter Door (MP) — https://polyhaven.com/a/rollershutter_door — closed shops (clean and graffiti versions)
+- Covered Car (MP) — https://polyhaven.com/a/covered_car — parked cars under weather covers (replace the box cars)
+- Exterior Aircon Unit (Monsta3D) — https://polyhaven.com/a/exterior_aircon_unit — units on the upper floors
+- Metal Trash Can (GurJas Studios) — https://polyhaven.com/a/metal_trash_can — dustbins at the kerb
+- Utility Box 01 (James Ray Cock) — https://polyhaven.com/a/utility_box_01 — street cabinets at the kerb
+- Water Manhole Cover (Raunox) — https://polyhaven.com/a/water_manhole_cover — covers in the road
+The shop interiors (shelves, bottles, counters) are drawn procedurally in code; nothing is AI-generated.
