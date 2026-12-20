@@ -130,7 +130,7 @@ export const meta = {
     captions: [
       { t: 1, d: 5.6, text: 'Stage six follows the power. A desert like this one might come from an AI image model running on a machine somewhere.' },
       { t: 6.8, d: 5.8, text: 'That machine sits in a data centre. Data centres used about 485 TWh in 2025, and the IEA expects about 950 TWh by 2030.' },
-      { t: 12.8, d: 5.8, text: 'Each task has its cost: about 0.24–0.3 Wh for a chatbot answer, 3 Wh for an image, around 1 kWh for five seconds of AI video.' },
+      { t: 12.8, d: 5.8, text: 'Each task has its cost: about 0.24–0.3 Wh for a chatbot answer and 3 Wh for an image.' },
       { t: 18.8, d: 6, text: 'Almost all of it ends up as heat, often carried off by evaporating water: an estimated 700,000 litres on site to train GPT-3.' },
       { t: 25, d: 5.4, text: 'Where the job runs matters: on Poland\'s coal-heavy grid it emits about 20 times more CO₂ than in Norway.' },
       { t: 30.6, d: 5.8, text: 'And the load lands somewhere: data centres used 23% of Ireland\'s metered electricity in 2025, and about a quarter of Virginia\'s in 2023.' },

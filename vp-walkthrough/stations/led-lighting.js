@@ -86,7 +86,7 @@ export const meta = {
       { t: 1, d: 6, text: 'A café set with a seafront on the wall. On location the same shot would be lit by tungsten and an HMI on a diesel generator.' },
       { t: 7.2, d: 5.6, text: 'Swapping those lamps for LED panels on the same generator cuts the lighting energy by about 85%.' },
       { t: 13, d: 5.8, text: 'On the stage the wall does much of the lighting, but with its computers and cooling it draws about 47 kW.' },
-      { t: 19, d: 6.2, text: 'On Britain’s grid that day comes out lower than the diesel location; on a world-average grid, about three times higher.' },
+      { t: 19, d: 6.2, text: 'On Britain’s grid that day comes out lower than the diesel location; on a world-average grid, it comes out higher.' },
     ],
   },
 };

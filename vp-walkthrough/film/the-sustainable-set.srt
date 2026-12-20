@@ -88,7 +88,7 @@ On the stage the wall does much of the lighting, but with its computers and cool
 
 23
 00:02:38,000 --> 00:02:44,200
-On Britain’s grid that day comes out lower than the diesel location; on a world-average grid, about three times higher.
+On Britain’s grid that day comes out lower than the diesel location; on a world-average grid, it comes out higher.
 
 24
 00:02:50,000 --> 00:02:55,600
@@ -100,7 +100,7 @@ That machine sits in a data centre. Data centres used about 485 TWh in 2025, and
 
 26
 00:03:01,800 --> 00:03:07,600
-Each task has its cost: about 0.24–0.3 Wh for a chatbot answer, 3 Wh for an image, around 1 kWh for five seconds of AI video.
+Each task has its cost: about 0.24–0.3 Wh for a chatbot answer and 3 Wh for an image.
 
 27
 00:03:07,800 --> 00:03:13,800
